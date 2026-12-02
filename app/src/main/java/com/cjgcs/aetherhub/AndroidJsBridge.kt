@@ -15,6 +15,9 @@ interface AndroidBridgeCallbacks {
     fun resetBackendOrigin()
     fun reloadApp()
     fun getAppVersion(): String
+    fun getWebOtaStatusJson(): String
+    fun checkWebOtaUpdate()
+    fun rollbackWebOta()
 }
 
 class AndroidJsBridge(private val callbacks: AndroidBridgeCallbacks) {
@@ -81,5 +84,20 @@ class AndroidJsBridge(private val callbacks: AndroidBridgeCallbacks) {
     @JavascriptInterface
     fun getAppVersion(): String {
         return callbacks.getAppVersion()
+    }
+
+    @JavascriptInterface
+    fun getWebOtaStatusJson(): String {
+        return callbacks.getWebOtaStatusJson()
+    }
+
+    @JavascriptInterface
+    fun checkWebOtaUpdate() {
+        callbacks.checkWebOtaUpdate()
+    }
+
+    @JavascriptInterface
+    fun rollbackWebOta() {
+        callbacks.rollbackWebOta()
     }
 }

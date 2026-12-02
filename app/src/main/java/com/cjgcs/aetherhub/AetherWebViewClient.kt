@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets
 
 class AetherWebViewClient(
     private val context: Context,
+    private val webOtaManager: WebOtaManager,
     private val backendOriginProvider: () -> String,
     private val isDarkThemeProvider: () -> Boolean,
     private val onPageReady: () -> Unit
@@ -44,7 +45,7 @@ class AetherWebViewClient(
             return null
         }
 
-        // Unregister any legacy Service Worker so APK-bundled local assets always win.
+        // Unregister any legacy Service Worker so local OTA/APK assets always win.
         if (rawPath == "/sw.js") {
             return textResponse(
                 mimeType = "application/javascript",
@@ -54,13 +55,13 @@ class AetherWebViewClient(
 
         // Serve Android native bridge assets injected into index.html
         if (rawPath == "/__android__/bridge.js") {
-            return assetResponse("android/bridge.js", "application/javascript")
+            return bundledAssetResponse("android/bridge.js", "application/javascript")
         }
         if (rawPath == "/__android__/bridge.css") {
-            return assetResponse("android/bridge.css", "text/css")
+            return bundledAssetResponse("android/bridge.css", "text/css")
         }
 
-        // Entry HTML: inject bridge.css & bridge.js non-invasively before </head>
+        // Entry HTML: serve active OTA index.html if present, else APK-bundled index.html
         if (rawPath == "/" || rawPath == "/index.html") {
             return buildInjectedIndexHtml()
         }
@@ -68,8 +69,7 @@ class AetherWebViewClient(
         val relative = rawPath.trimStart('/')
         if (relative.contains("..")) return null
 
-        val assetPath = "web/$relative"
-        return assetResponse(assetPath, guessMimeType(relative))
+        return webFileResponse(relative, guessMimeType(relative))
     }
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -131,9 +131,9 @@ class AetherWebViewClient(
 
     private fun buildInjectedIndexHtml(): WebResourceResponse? {
         return try {
-            val rawHtml = assetManager.open("web/index.html").bufferedReader(StandardCharsets.UTF_8).use {
-                it.readText()
-            }
+            val stream = webOtaManager.openActiveFile("index.html")
+                ?: assetManager.open("web/index.html")
+            val rawHtml = stream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
             val injection = "\n  <link rel=\"stylesheet\" href=\"/__android__/bridge.css\">\n" +
                 "  <script src=\"/__android__/bridge.js\"></script>\n"
             val injected = if (rawHtml.contains("</head>", ignoreCase = true)) {
@@ -147,7 +147,23 @@ class AetherWebViewClient(
         }
     }
 
-    private fun assetResponse(assetPath: String, mimeType: String): WebResourceResponse? {
+    private fun webFileResponse(relativePath: String, mimeType: String): WebResourceResponse? {
+        val otaStream = webOtaManager.openActiveFile(relativePath)
+        if (otaStream != null) {
+            val encoding = if (isTextMime(mimeType)) "utf-8" else null
+            return WebResourceResponse(
+                mimeType,
+                encoding,
+                200,
+                "OK",
+                mapOf("Cache-Control" to "no-cache"),
+                otaStream
+            )
+        }
+        return bundledAssetResponse("web/$relativePath", mimeType)
+    }
+
+    private fun bundledAssetResponse(assetPath: String, mimeType: String): WebResourceResponse? {
         return try {
             val stream = assetManager.open(assetPath)
             val encoding = if (isTextMime(mimeType)) "utf-8" else null

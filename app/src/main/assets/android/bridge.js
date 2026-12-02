@@ -209,35 +209,77 @@
     var currentOrigin = '';
     var defaultOrigin = 'https://kb.033330.xyz';
     var versionLabel = 'v1.0.0';
+    var otaStatus = { isOtaActive: false, versionTag: '内置版', updatedAtText: '' };
     try {
       currentOrigin = nativeBridge.getBackendOrigin() || defaultOrigin;
       defaultOrigin = nativeBridge.getDefaultBackendOrigin() || defaultOrigin;
       versionLabel = 'v' + (nativeBridge.getAppVersion() || '1.0.0');
+      if (nativeBridge.getWebOtaStatusJson) {
+        otaStatus = JSON.parse(nativeBridge.getWebOtaStatusJson() || '{}');
+      }
     } catch (e) {}
+
+    var otaBadgeText = otaStatus.isOtaActive
+      ? ('热更版 ' + (otaStatus.versionTag || '') + (otaStatus.updatedAtText ? (' · ' + otaStatus.updatedAtText) : ''))
+      : ('内置版 ' + (otaStatus.versionTag || ''));
 
     var sec = document.createElement('section');
     sec.className = 'cfg-section cfg-sync-section';
     sec.id = 'android-client-settings';
     sec.innerHTML =
-      '<h4>📱 安卓客户端设置（离线内置 + 云端同源）</h4>' +
-      '<p class="cfg-desc">前端资源已内置于 APK 实现秒开与离线使用；云同步、天气、汇率与邮件接口自动直连下方后端域名。</p>' +
+      '<h4>📱 安卓客户端与热更新设置（离线内置 + OTA）</h4>' +
+      '<p class="cfg-desc">前端资源本地离线秒开，启动时自动静默检测并热更新最新网页界面；云同步、天气、汇率与邮件接口直连下方后端域名。</p>' +
       '<div class="cfg-sync-row">' +
       '  <input type="url" id="android-backend-input" class="sync-pass-input" placeholder="' + defaultOrigin + '" autocomplete="off">' +
       '  <button type="button" class="btn-primary btn-sm" id="btn-android-save-origin">保存并重载</button>' +
       '</div>' +
       '<div class="cfg-inline-actions" style="margin-top:8px">' +
+      '  <button type="button" class="btn-primary btn-xs" id="btn-android-check-ota">🔄 检查网页热更新</button>' +
+      '  <button type="button" class="btn-secondary btn-xs' + (otaStatus.isOtaActive ? '' : ' hidden') + '" id="btn-android-rollback-ota">↩ 回退内置版本</button>' +
       '  <button type="button" class="btn-secondary btn-xs" id="btn-android-reset-origin">恢复默认域名</button>' +
-      '  <button type="button" class="btn-secondary btn-xs" id="btn-android-reload">重新加载页面</button>' +
+      '  <button type="button" class="btn-secondary btn-xs" id="btn-android-reload">重新加载</button>' +
       '</div>' +
       '<div class="android-backend-meta">' +
       '  <span class="android-version-pill">CJA Android ' + versionLabel + '</span>' +
-      '  <span>内置离线资源优先</span>' +
+      '  <span id="android-ota-badge">' + otaBadgeText + '</span>' +
+      '  <span id="android-ota-msg"></span>' +
       '</div>';
 
     settingsBody.appendChild(sec);
 
     var originInput = document.getElementById('android-backend-input');
     if (originInput) originInput.value = currentOrigin;
+
+    var otaBtn = document.getElementById('btn-android-check-ota');
+    var rollbackBtn = document.getElementById('btn-android-rollback-ota');
+    var otaMsgEl = document.getElementById('android-ota-msg');
+    var otaBadgeEl = document.getElementById('android-ota-badge');
+
+    window.__aetherOnOtaStatus = function (state, message, badgeText, isOtaActive) {
+      if (otaMsgEl) otaMsgEl.textContent = message || '';
+      if (badgeText && otaBadgeEl) otaBadgeEl.textContent = badgeText;
+      if (rollbackBtn && typeof isOtaActive === 'boolean') {
+        rollbackBtn.classList.toggle('hidden', !isOtaActive);
+      }
+      if (otaBtn) {
+        otaBtn.disabled = state === 'checking';
+        otaBtn.textContent = state === 'checking' ? '⏳ 检查更新中...' : '🔄 检查网页热更新';
+      }
+    };
+
+    if (otaBtn) {
+      otaBtn.addEventListener('click', function () {
+        try { nativeBridge.checkWebOtaUpdate(); } catch (e) {}
+      });
+    }
+
+    if (rollbackBtn) {
+      rollbackBtn.addEventListener('click', function () {
+        if (confirm('确定删除当前热更包并回退到 APK 内置版本吗？本地待办与设置数据不会受影响。')) {
+          try { nativeBridge.rollbackWebOta(); } catch (e) {}
+        }
+      });
+    }
 
     var saveBtn = document.getElementById('btn-android-save-origin');
     if (saveBtn) {

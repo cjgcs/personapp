@@ -29,14 +29,20 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.json.JSONObject
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
     private lateinit var webView: WebView
     private lateinit var appConfig: AppConfig
+    private lateinit var webOtaManager: WebOtaManager
     private lateinit var notificationHelper: NotificationHelper
     private lateinit var fileExportHelper: FileExportHelper
     private lateinit var aetherWebViewClient: AetherWebViewClient
+
+    private val otaExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var isDarkTheme: Boolean = false
@@ -86,6 +92,7 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
         super.onCreate(savedInstanceState)
 
         appConfig = AppConfig(this)
+        webOtaManager = WebOtaManager(this)
         notificationHelper = NotificationHelper(this).apply { ensureChannel() }
         fileExportHelper = FileExportHelper(this)
 
@@ -94,6 +101,9 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
         setupBackNavigation()
 
         loadAetherApp()
+
+        // Run a silent non-blocking Web OTA check shortly after startup
+        webView.postDelayed({ runWebOtaCheck(silent = true) }, 2500L)
     }
 
     private fun setupEdgeToEdgeWindow() {
@@ -160,6 +170,7 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
         aetherWebViewClient = AetherWebViewClient(
             context = this,
+            webOtaManager = webOtaManager,
             backendOriginProvider = { appConfig.backendOrigin },
             isDarkThemeProvider = { isDarkTheme },
             onPageReady = { pushSafeInsetsToWeb() }
@@ -421,7 +432,109 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
     override fun getAppVersion(): String = BuildConfig.VERSION_NAME
 
+    override fun getWebOtaStatusJson(): String {
+        val status = webOtaManager.getStatus()
+        return JSONObject().apply {
+            put("isOtaActive", status.isOtaActive)
+            put("versionTag", status.versionTag)
+            put("updatedAtText", status.updatedAtText)
+        }.toString()
+    }
+
+    override fun checkWebOtaUpdate() {
+        runOnUiThread {
+            runWebOtaCheck(silent = false)
+        }
+    }
+
+    override fun rollbackWebOta() {
+        runOnUiThread {
+            webOtaManager.rollbackToBuiltIn()
+            Toast.makeText(this, "已回退到 APK 内置版本，正在重新加载...", Toast.LENGTH_SHORT).show()
+            loadAetherApp()
+        }
+    }
+
     // endregion
+
+    private fun runWebOtaCheck(silent: Boolean) {
+        if (isFinishing || isDestroyed) return
+        if (!silent) {
+            dispatchOtaStatusToWeb("checking", "正在检查服务器最新版本...")
+        }
+        val origin = appConfig.backendOrigin
+        otaExecutor.execute {
+            val result = webOtaManager.checkForUpdate(
+                backendOrigin = origin,
+                forceDeepCheck = !silent
+            )
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                when (result) {
+                    is WebOtaCheckResult.Updated -> {
+                        dispatchOtaStatusToWeb(
+                            "updated",
+                            "已下载新版（${result.versionTag}），共 ${result.fileCount} 个文件"
+                        )
+                        showOtaApplyDialog(result.versionTag)
+                    }
+                    is WebOtaCheckResult.UpToDate -> {
+                        if (!silent) {
+                            dispatchOtaStatusToWeb("idle", "当前已是最新版本")
+                            Toast.makeText(this, "当前网页已是最新版本", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    is WebOtaCheckResult.Busy -> {
+                        if (!silent) {
+                            Toast.makeText(this, "正在检查更新中，请稍候", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    is WebOtaCheckResult.Failed -> {
+                        if (!silent) {
+                            dispatchOtaStatusToWeb("error", "检查失败：${result.reason}")
+                            Toast.makeText(this, "热更检查失败：${result.reason}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showOtaApplyDialog(versionTag: String) {
+        if (isFinishing || isDestroyed) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle("发现新版看板界面")
+            .setMessage("已完成网页资源热更新（$versionTag），是否立即刷新生效？\n（本地待办与设置数据不会丢失）")
+            .setPositiveButton("立即刷新") { _, _ ->
+                loadAetherApp()
+            }
+            .setNegativeButton("下次生效", null)
+            .show()
+    }
+
+    private fun dispatchOtaStatusToWeb(state: String, message: String) {
+        if (!::webView.isInitialized) return
+        val status = webOtaManager.getStatus()
+        val badgeText = if (status.isOtaActive) {
+            buildString {
+                append("热更版 ")
+                append(status.versionTag)
+                if (status.updatedAtText.isNotEmpty()) {
+                    append(" · ")
+                    append(status.updatedAtText)
+                }
+            }
+        } else {
+            "内置版 ${status.versionTag}"
+        }
+        val stateJson = JSONObject.quote(state)
+        val msgJson = JSONObject.quote(message)
+        val badgeJson = JSONObject.quote(badgeText)
+        val js = "window.__aetherOnOtaStatus && window.__aetherOnOtaStatus($stateJson, $msgJson, $badgeJson, ${status.isOtaActive});"
+        webView.post {
+            webView.evaluateJavascript(js, null)
+        }
+    }
 
     override fun onResume() {
         super.onResume()
@@ -435,6 +548,7 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
     }
 
     override fun onDestroy() {
+        otaExecutor.shutdownNow()
         fileUploadCallback?.onReceiveValue(null)
         fileUploadCallback = null
         webView.removeJavascriptInterface("AetherAndroid")
