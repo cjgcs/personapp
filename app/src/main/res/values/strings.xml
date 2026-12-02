@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AETHER HUB</string>
+    <string name="app_name">CJA</string>
     <string name="notification_channel_name">待办与效率提醒</string>
-    <string name="notification_channel_desc">用于展示 AETHER HUB 的待办到点提醒、番茄钟与上下班铃声通知</string>
-    <string name="back_exit_hint">再按一次返回退出 AETHER HUB</string>
+    <string name="notification_channel_desc">用于展示 CJA 的待办到点提醒、番茄钟与上下班铃声通知</string>
+    <string name="back_exit_hint">再按一次返回退出 CJA</string>
     <string name="export_dialog_title">文件导出成功</string>
     <string name="export_share_action">分享文件</string>
     <string name="export_done_action">完成</string>

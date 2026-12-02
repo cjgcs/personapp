@@ -42,7 +42,7 @@
 
   function AndroidNotification(title, options) {
     options = options || {};
-    this.title = String(title || 'AETHER HUB');
+    this.title = String(title || 'CJA');
     this.body = String(options.body || '');
     this.tag = String(options.tag || '');
     this.onclick = null;
@@ -230,7 +230,7 @@
       '  <button type="button" class="btn-secondary btn-xs" id="btn-android-reload">重新加载页面</button>' +
       '</div>' +
       '<div class="android-backend-meta">' +
-      '  <span class="android-version-pill">AETHER HUB Android ' + versionLabel + '</span>' +
+      '  <span class="android-version-pill">CJA Android ' + versionLabel + '</span>' +
       '  <span>内置离线资源优先</span>' +
       '</div>';
 

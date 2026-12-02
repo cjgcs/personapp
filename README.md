@@ -1,6 +1,6 @@
-# AETHER HUB · Android 客户端
+# CJA · Android 客户端
 
-基于 [`cjgcs/aether-hub`](https://github.com/cjgcs/aether-hub) 打造的原生 Kotlin 混合外壳安卓 App，完整保留 6 大看板模块（总览封面、效率工作台、全球重大事件、每日新闻、老黄历与历史、今天吃什么），并提供原生安卓体验增强。
+基于 [`cjgcs/aether-hub`](https://github.com/cjgcs/aether-hub) 打造的原生 Kotlin 混合外壳安卓 App（桌面名称 **CJA**），完整保留 6 大看板模块（总览封面、效率工作台、全球重大事件、每日新闻、老黄历与历史、今天吃什么），并提供原生安卓体验增强。
 
 ## 核心特性
 
@@ -13,7 +13,7 @@
 
 ## 手机获取 APK（免配置 Android Studio）
 
-1. 打开本仓库的 **Actions → Build AETHER HUB Android APK**，点击 **Run workflow**：
+1. 打开本仓库的 **Actions → Build CJA Android APK**，点击 **Run workflow**：
    - 勾选 **构建前自动从 cjgcs/aether-hub 拉取最新网页代码**（默认开启）
    - 勾选 **同时发布到 GitHub Releases**（默认开启）
 2. 等待约 1–2 分钟构建完成后，直接在手机浏览器打开仓库的 **Releases** 页面下载 `.apk` 安装即可。
@@ -49,7 +49,7 @@
 
 1. 生成签名文件：
    ```bash
-   keytool -genkeypair -v -keystore release.keystore -alias aether \
+   keytool -genkeypair -v -keystore release.keystore -alias cja \
      -keyalg RSA -keysize 2048 -validity 10000
    ```
 2. 将 `release.keystore` 转成 Base64：
@@ -62,4 +62,4 @@
    - `KEY_ALIAS`
    - `KEY_PASSWORD`
 
-配置后，GitHub Actions 会自动切换为构建正式签名版 `AETHER-HUB-release.apk`。
+配置后，GitHub Actions 会自动切换为构建正式签名版 `CJA-release.apk`。

@@ -65,7 +65,7 @@ class NotificationHelper(private val context: Context) {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title.ifBlank { context.getString(R.string.app_name) })
-            .setContentText(body.ifBlank { "点击返回 AETHER HUB 查看详情" })
+            .setContentText(body.ifBlank { "点击返回 CJA 查看详情" })
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)

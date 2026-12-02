@@ -1,4 +1,4 @@
-name: Build AETHER HUB Android APK
+name: Build CJA Android APK
 
 on:
   push:
@@ -78,7 +78,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --stacktrace
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/AETHER-HUB-release.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/CJA-release.apk
 
       - name: Build Installable Debug APK
         if: steps.signing.outputs.signed != 'true'
@@ -89,12 +89,12 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/AETHER-HUB-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/CJA-debug.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AETHER-HUB-APK
+          name: CJA-APK
           path: dist/*.apk
           if-no-files-found: error
 
@@ -114,7 +114,7 @@ jobs:
           fi
           SYNC_INFO="$(cat app/src/main/assets/web/.sync-info 2>/dev/null || echo 'bundled')"
           gh release create "$TAG" dist/*.apk \
-            --title "AETHER HUB Android $TAG" \
-            --notes "自动构建的 AETHER HUB 安卓安装包（可直接下载 .apk 到手机安装）。\n\n- 前端资源：\`$SYNC_INFO\`\n- 构建编号：#${GITHUB_RUN_NUMBER}" \
+            --title "CJA Android $TAG" \
+            --notes "自动构建的 CJA 安卓安装包（可直接下载 .apk 到手机安装）。\n\n- 前端资源：\`$SYNC_INFO\`\n- 构建编号：#${GITHUB_RUN_NUMBER}" \
             --latest || \
           gh release upload "$TAG" dist/*.apk --clobber
