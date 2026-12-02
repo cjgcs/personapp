@@ -1,0 +1,1968 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#4285f4">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="AETHER">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon.svg">
+  <title>AETHER // 效率与世界简报工作台</title>
+  <link rel="stylesheet" href="css/styles.css?v=20261130j">
+</head>
+<body data-timer-mode="focus" data-timer-state="idle">
+  <div class="bg-canvas" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Unified Top Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand" id="brand-home" title="返回总览大封面">
+          <span class="g-dots" aria-hidden="true">
+            <i class="dot-b"></i><i class="dot-r"></i><i class="dot-y"></i><i class="dot-g"></i>
+          </span>
+          <span class="brand-title">AETHER</span>
+          <span class="brand-tag">HUB</span>
+        </div>
+
+        <button type="button" class="btn-back-cover hidden" id="btn-back-cover" title="返回总览大封面 (Esc)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          <span>返回封面</span>
+        </button>
+
+        <div class="date-nav" role="group" aria-label="日期导航">
+          <button type="button" class="icon-btn" id="btn-prev-day" title="前一天" aria-label="前一天">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <label class="date-display" title="选择任意日期查看任务、老黄历与历史">
+            <span id="date-label" class="mono">----</span>
+            <span id="weekday-label" class="weekday-pill">---</span>
+            <input type="date" id="date-picker" class="date-input-hidden" aria-label="选择日期">
+          </label>
+          <button type="button" class="icon-btn" id="btn-next-day" title="后一天" aria-label="后一天">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+          <button type="button" class="btn-ghost btn-xs hidden" id="btn-jump-today">今日</button>
+        </div>
+      </div>
+
+      <!-- 5-Tab Navigation (Grand Cover + 4 Secondary Views) -->
+      <nav class="main-nav" role="tablist" aria-label="主页面导航">
+        <button type="button" class="nav-tab nav-cover active" data-view="cover" role="tab" aria-selected="true">
+          <span class="nav-dot"></span>
+          <span>总览封面</span>
+        </button>
+        <button type="button" class="nav-tab nav-blue" data-view="workspace" role="tab" aria-selected="false">
+          <span class="nav-dot"></span>
+          <span>效率工作台</span>
+        </button>
+        <button type="button" class="nav-tab nav-red" data-view="world" role="tab" aria-selected="false">
+          <span class="nav-dot"></span>
+          <span>全球重大事件</span>
+        </button>
+        <button type="button" class="nav-tab nav-yellow" data-view="news" role="tab" aria-selected="false">
+          <span class="nav-dot"></span>
+          <span>每日新闻</span>
+        </button>
+        <button type="button" class="nav-tab nav-green" data-view="almanac" role="tab" aria-selected="false">
+          <span class="nav-dot"></span>
+          <span>老黄历与历史</span>
+        </button>
+        <button type="button" class="nav-tab nav-purple" data-view="food" role="tab" aria-selected="false">
+          <span class="nav-dot"></span>
+          <span id="nav-food-label">今天吃什么</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button type="button" class="mini-pomo-pill hidden" id="mini-pomo-pill" title="点击回到效率工作台或启停番茄钟">
+          <span class="mini-pomo-dot"></span>
+          <span class="mono" id="mini-pomo-time">25:00</span>
+          <span class="mini-pomo-state" id="mini-pomo-state">专注</span>
+        </button>
+
+        <div class="header-clock mono" id="kpi-clock" title="本地实时时间">--:--:--</div>
+
+        <button type="button" class="sync-pill" id="btn-sync-pill" title="配置 Cloudflare 跨端云同步（手机/电脑实时同步）">
+          <span class="sync-dot"></span>
+          <span id="sync-pill-text">本地存储</span>
+        </button>
+
+        <button type="button" class="btn-demo-clear hidden" id="btn-clear-demo" title="清空演示数据，开启你的真实记录">
+          <span class="pulse-dot"></span>
+          <span>清空示例</span>
+        </button>
+
+        <button type="button" class="icon-btn theme-btn" id="btn-toggle-theme" title="切换谷歌亮彩 / 暗夜模式" aria-label="切换明暗主题">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+          <svg class="icon-moon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </button>
+
+        <button type="button" class="btn-hud" id="btn-enter-hud" title="全屏专注 HUD (快捷键 F)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+          <span>HUD</span>
+        </button>
+
+        <button type="button" class="icon-btn" id="btn-open-settings" title="计时设置 / JSON 备份 / 快捷键" aria-label="系统设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- =====================================================================
+         VIEW 0: 统一大封面 (Grand Bento Hub Cover — Click Cards to Enter Subpages)
+         ===================================================================== -->
+    <div class="page-view active" id="view-cover">
+      <!-- Compact Hero Banner -->
+      <section class="cover-hero">
+        <div class="cover-hero-left">
+          <h1 class="cover-greeting" id="cover-greeting">今日效率与世界简报</h1>
+          <p class="cover-sub" id="cover-sub">2026年11月27日 星期五 · 丙午年 农历十月十九 · 点击下方任意模块进入二级工作界面</p>
+        </div>
+        <div class="cover-hero-right">
+          <!-- Weather Daily Pill + Rich Hover Preview Card (Click -> #view-weather Secondary Page) -->
+          <div class="weather-anchor" id="weather-anchor">
+            <button type="button" class="cover-weather-pill" id="btn-cover-weather" aria-expanded="false" aria-controls="weather-popover" title="悬浮预览 24 小时曲线与一周预报，点击进入完整天气详情页 (快捷键 7)">
+              <span class="wx-pill-icon" id="wx-pill-icon" aria-hidden="true">⛅</span>
+              <span class="wx-pill-city" id="wx-pill-city">定位中</span>
+              <span class="wx-pill-temp mono" id="wx-pill-temp">--°</span>
+              <span class="wx-pill-desc" id="wx-pill-desc">天气同步中</span>
+              <span class="wx-pill-range mono" id="wx-pill-range">--°~--°</span>
+            </button>
+
+            <div class="weather-popover hidden" id="weather-popover" role="dialog" aria-label="每日天气预报详情">
+              <div class="wx-pop-head">
+                <div class="wx-pop-main">
+                  <span class="wx-pop-icon" id="wx-pop-icon" aria-hidden="true">⛅</span>
+                  <div>
+                    <div class="wx-pop-city-row">
+                      <button type="button" class="wx-pop-city-btn" id="btn-wx-city-name" title="点击切换城市">
+                        <strong id="wx-pop-city">上海</strong>
+                        <span class="wx-loc-tag" id="wx-pop-loc-tag">自动定位</span>
+                      </button>
+                      <span class="wx-pop-updated mono" id="wx-pop-updated">实时同步</span>
+                    </div>
+                    <div class="wx-pop-temp-row">
+                      <span class="wx-pop-temp mono" id="wx-pop-temp">18°</span>
+                      <span class="wx-pop-desc" id="wx-pop-desc">晴间多云</span>
+                      <span class="wx-pop-hilo mono" id="wx-pop-hilo">低 9° · 高 18°</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="wx-pop-actions">
+                  <button type="button" class="btn-blue-soft btn-xs" id="btn-wx-open-detail" title="进入完整天气详情二级页（风向、AQI、紫外线、日出日落、生活建议）">详情页 →</button>
+                  <button type="button" class="btn-ghost btn-xs" id="btn-wx-city-toggle" title="搜索并切换城市">📍 城市</button>
+                  <button type="button" class="icon-btn-sm" id="btn-wx-refresh" title="立即刷新天气">↻</button>
+                  <button type="button" class="icon-btn-sm" id="btn-wx-close" title="关闭天气卡片">✕</button>
+                </div>
+              </div>
+
+              <div class="wx-metrics-strip">
+                <span class="wx-metric-chip">体感 <strong class="mono" id="wx-metric-feels">--°</strong></span>
+                <span class="wx-metric-chip">湿度 <strong class="mono" id="wx-metric-hum">--%</strong></span>
+                <span class="wx-metric-chip">风速 <strong class="mono" id="wx-metric-wind">-- km/h</strong></span>
+                <span class="wx-metric-chip wx-pin-hint" id="wx-pin-state">点击卡片或胶囊直达天气详情页 →</span>
+              </div>
+
+              <!-- Collapsible City Search Drawer -->
+              <div class="wx-city-panel hidden" id="wx-city-panel">
+                <div class="wx-city-search-row">
+                  <input type="search" class="wx-city-input" id="wx-city-input" placeholder="输入中/英文城市名（如 北京、成都、东京）..." autocomplete="off">
+                  <button type="button" class="btn-secondary btn-xs" id="btn-wx-auto-loc" title="恢复按当前 IP 自动定位">自动定位</button>
+                </div>
+                <div class="wx-city-results" id="wx-city-results"></div>
+              </div>
+
+              <!-- 24-Hour Rolling Temperature Curve (Now -> +24h) -->
+              <div class="wx-section">
+                <div class="wx-sec-head">
+                  <span class="wx-sec-title" id="wx-pop-24h-title">未来 24 小时温度趋势</span>
+                  <span class="wx-hour-readout mono" id="wx-hour-readout">悬停曲线查看逐时详情</span>
+                </div>
+                <div class="wx-chart-wrap" id="wx-hourly-chart"></div>
+              </div>
+
+              <!-- 7-Day Forecast & Weekly Summary -->
+              <div class="wx-section">
+                <div class="wx-sec-head">
+                  <span class="wx-sec-title">未来一周天气与温度简述</span>
+                  <span class="wx-week-badge" id="wx-week-range-badge">7日趋势</span>
+                </div>
+                <p class="wx-week-summary" id="wx-week-summary">正在加载未来一周天气趋势简述...</p>
+                <ul class="wx-daily-list" id="wx-daily-list"></ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="cover-now-shichen" id="cover-now-shichen">
+            <span class="shichen-live-dot"></span>
+            <span id="cover-shichen-text">当前时辰加载中...</span>
+          </div>
+          <div class="cover-kpi-row">
+            <span class="kpi-chip kpi-blue">专注 <strong class="mono" id="cover-kpi-mins">0m</strong></span>
+            <span class="kpi-chip kpi-red">番茄 <strong class="mono" id="cover-kpi-pomos">0</strong></span>
+            <span class="kpi-chip kpi-green">待办 <strong class="mono" id="cover-kpi-tasks">0/0</strong></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Daily & Monthly Income Bar (Ticks & Cycles Breakdown Every 2 Seconds) -->
+      <section class="cover-income-bar" aria-label="每日收入实时看板">
+        <button type="button" class="income-bar-lead" id="btn-cover-income-open" title="查看每日/每月收入汇总与明细设置">
+          <span class="income-live-dot" id="cover-inc-dot"></span>
+          <span>每日收入</span>
+          <em class="mono">2s</em>
+        </button>
+
+        <div class="income-summary-pills" id="cover-inc-summary-trigger" role="button" tabindex="0" title="点击查看详细收入明细与日/月汇总">
+          <span class="inc-sum-chip inc-today">今日 <strong class="mono" id="cover-inc-today">¥0.00</strong></span>
+          <span class="inc-sum-chip inc-month">本月 <strong class="mono" id="cover-inc-month">¥0.00</strong></span>
+        </div>
+
+        <button type="button" class="income-ticker-slot" id="cover-inc-ticker" title="每 2 秒实时轮播已配置的收入明细，点击管理明细">
+          <span class="inc-tick-text" id="cover-inc-ticker-text">点击「+ 记收入」添加自定义金额，或点「⚙ 明细与汇总」设置月薪/日薪开启每 2 秒实时显示</span>
+        </button>
+
+        <div class="income-bar-right">
+          <button type="button" class="btn-income-add btn-xs" id="btn-cover-add-income">+ 记收入</button>
+          <button type="button" class="enter-chip enter-yellow" id="btn-cover-income-mgr">⚙ 明细与汇总</button>
+        </div>
+      </section>
+
+      <!-- Real-Time Fiat & Crypto CNY Ticker Strip (Click any chip -> Rates Secondary Page) -->
+      <section class="cover-rates-bar" aria-label="实时汇率与虚拟币行情">
+        <button type="button" class="rates-bar-lead" id="btn-cover-rates-open" title="进入实时汇率与双向换算详情页 (快捷键 6)">
+          <span class="rates-live-dot" id="cover-rates-dot"></span>
+          <span>实时汇率</span>
+          <em class="mono">CNY</em>
+        </button>
+        <div class="cover-rates-strip" id="cover-rates-strip"></div>
+        <div class="rates-bar-right">
+          <button type="button" class="icon-btn rates-mini-refresh" id="btn-cover-rates-refresh" title="立即刷新实时汇率" aria-label="刷新汇率">↻</button>
+          <button type="button" class="enter-chip enter-teal" id="btn-cover-rates-more">换算与全部 →</button>
+        </div>
+      </section>
+
+      <!-- 2x2 Interactive Google Multi-Color Bento Grid -->
+      <main class="cover-grid">
+        <!-- Bento 1: 效率工作台 -->
+        <article class="panel cover-card accent-blue" data-open-view="workspace" tabindex="0" role="button" aria-label="进入效率工作台">
+          <div class="cover-card-head">
+            <div class="panel-title-group">
+              <span class="panel-badge badge-blue mono">01</span>
+              <h2 class="panel-title">效率工作台 · 番茄钟 & 待办 & 打卡</h2>
+            </div>
+            <div class="cover-head-acts">
+              <button type="button" class="btn-primary btn-xs" id="btn-cover-new-todo">+ 新增待办</button>
+              <span class="enter-chip enter-blue">进入工作台 →</span>
+            </div>
+          </div>
+
+          <div class="cover-work-body">
+            <div class="cover-pomo-widget">
+              <div class="cover-dial-ring">
+                <svg viewBox="0 0 120 120" class="cover-dial-svg" aria-hidden="true">
+                  <circle class="dial-track" cx="60" cy="60" r="50" fill="none" stroke-width="6"></circle>
+                  <circle class="dial-progress" id="cover-dial-progress" cx="60" cy="60" r="50" fill="none" stroke-width="6"></circle>
+                </svg>
+                <div class="cover-dial-center">
+                  <span class="cover-dial-time mono" id="cover-timer-display">25:00</span>
+                  <span class="cover-dial-lbl" id="cover-timer-state">专注待机</span>
+                </div>
+              </div>
+              <button type="button" class="btn-primary btn-xs" id="btn-cover-timer-toggle">启动专注</button>
+            </div>
+
+            <div class="cover-todo-preview">
+              <div class="cover-sec-head">
+                <span class="cover-sec-lbl">全部待办与进度 <em class="mono" id="cover-todo-total">(0)</em></span>
+                <div class="cover-scope-pills" role="group" aria-label="封面待办范围">
+                  <button type="button" class="cover-scope-btn active" data-cover-scope="all">全部</button>
+                  <button type="button" class="cover-scope-btn" data-cover-scope="day">仅今日</button>
+                </div>
+              </div>
+              <ul class="cover-todo-list" id="cover-todo-list"></ul>
+            </div>
+          </div>
+        </article>
+
+        <!-- Bento 2: 全球重大事件（实时 3D 微缩地球 + 点击直接跳 2D 平面地图） -->
+        <article class="panel cover-card accent-red" data-open-view="world" tabindex="0" role="button" aria-label="进入全球重大事件地球与地图">
+          <div class="cover-card-head">
+            <div class="panel-title-group">
+              <span class="panel-badge badge-red mono">02</span>
+              <h2 class="panel-title">全球重大事件 · 3D 地球 / 2D 平面地图</h2>
+            </div>
+            <span class="enter-chip enter-red">进入地球与地图 →</span>
+          </div>
+
+          <div class="cover-world-body">
+            <div class="cover-globe-box" title="点击地球信标直接跳转至 2D 平面地图精准定位">
+              <canvas id="cover-globe-canvas" class="cover-globe-canvas" aria-label="微缩 3D 地球模型"></canvas>
+              <span class="cover-globe-tip">点信标直达 2D 地图</span>
+            </div>
+            <div class="cover-world-list-wrap">
+              <div class="cover-sec-lbl">今日全球热点定位（点击任一条直达 2D 平面图）</div>
+              <ul class="cover-event-list" id="cover-event-list"></ul>
+            </div>
+          </div>
+        </article>
+
+        <!-- Bento 3: 每日新闻（五大谷歌色频道） -->
+        <article class="panel cover-card accent-yellow" data-open-view="news" tabindex="0" role="button" aria-label="进入每日新闻">
+          <div class="cover-card-head">
+            <div class="panel-title-group">
+              <span class="panel-badge badge-yellow mono">03</span>
+              <h2 class="panel-title">每日新闻 · 科技 / 时事 / 人文 / 财经 / 生活</h2>
+            </div>
+            <span class="enter-chip enter-yellow">阅读全部资讯 →</span>
+          </div>
+
+          <div class="cover-news-body">
+            <div class="cover-news-list" id="cover-news-list"></div>
+          </div>
+        </article>
+
+        <!-- Bento 4: 老黄历（含当前小时宜忌） & 历史上的今天 -->
+        <article class="panel cover-card accent-green" data-open-view="almanac" tabindex="0" role="button" aria-label="进入老黄历与历史上的今天">
+          <div class="cover-card-head">
+            <div class="panel-title-group">
+              <span class="panel-badge badge-green mono">04</span>
+              <h2 class="panel-title">传统老黄历 · 逐时宜忌 & 历史上的今天</h2>
+            </div>
+            <span class="enter-chip enter-green">查看完整老黄历 →</span>
+          </div>
+
+          <div class="cover-almanac-body">
+            <div class="cover-alm-left">
+              <div class="cover-alm-banner">
+                <div>
+                  <div class="cover-alm-lunar" id="cover-alm-lunar">农历十月十九</div>
+                  <div class="cover-alm-gz" id="cover-alm-gz">丙午年 · 乙巳日</div>
+                </div>
+                <span class="cover-alm-god" id="cover-alm-god">黄道吉日</span>
+              </div>
+              <div class="cover-alm-yiji">
+                <div class="cover-yiji-row"><em class="tag-yi">宜</em><span id="cover-alm-yi">--</span></div>
+                <div class="cover-yiji-row"><em class="tag-ji">忌</em><span id="cover-alm-ji">--</span></div>
+              </div>
+              <div class="cover-hour-box" id="cover-hour-box">
+                <div class="cover-hour-head">
+                  <strong id="cover-hour-title">当前未时 (13:00–15:00)</strong>
+                  <span class="hour-luck" id="cover-hour-luck">吉</span>
+                </div>
+                <div class="cover-hour-detail" id="cover-hour-detail">--</div>
+              </div>
+            </div>
+
+            <div class="cover-hist-right">
+              <div class="cover-sec-lbl">历史上的今天（<span id="cover-hist-mmdd">11-27</span>）</div>
+              <ul class="cover-hist-list" id="cover-hist-list"></ul>
+            </div>
+          </div>
+        </article>
+
+        <!-- Bento 5: 今日吃什么（按时间段自动切换 + 封面一键摇签） -->
+        <article class="panel cover-card accent-purple cover-card-food" data-open-view="food" tabindex="0" role="button" aria-label="进入今日吃什么转盘">
+          <div class="cover-card-head">
+            <div class="panel-title-group">
+              <span class="panel-badge badge-purple mono">05</span>
+              <h2 class="panel-title" id="cover-food-heading">今天吃什么</h2>
+            </div>
+            <span class="enter-chip enter-purple">转盘选餐 →</span>
+          </div>
+
+          <div class="cover-food-body">
+            <div class="cover-food-slot-row">
+              <span class="food-slot-pill" id="cover-food-slot-badge">全天精选</span>
+              <span class="cover-food-range mono" id="cover-food-range">05-09早 · 11-13中 · 17-20晚</span>
+            </div>
+
+            <div class="cover-food-pick" id="cover-food-pick">
+              <div class="cover-food-name" id="cover-food-name">点下方摇一摇，告别选择困难</div>
+              <div class="cover-food-note" id="cover-food-note">智能避开近 3 天刚吃过的菜品</div>
+            </div>
+
+            <div class="cover-food-actions">
+              <button type="button" class="btn-primary btn-xs btn-food-roll" id="btn-cover-food-roll">🎲 帮我摇一个</button>
+              <button type="button" class="btn-secondary btn-xs hidden" id="btn-cover-food-eat">✓ 就吃这个</button>
+            </div>
+
+            <div class="cover-meals-strip" id="cover-meals-strip">
+              <span class="meal-mini"><em>早</em><span id="cover-meal-b">未记录</span></span>
+              <span class="meal-mini"><em>中</em><span id="cover-meal-l">未记录</span></span>
+              <span class="meal-mini"><em>晚</em><span id="cover-meal-d">未记录</span></span>
+            </div>
+          </div>
+        </article>
+      </main>
+    </div>
+
+    <!-- =====================================================================
+         VIEW 1: 效率工作台 (Secondary Page)
+         ===================================================================== -->
+    <div class="page-view hidden" id="view-workspace">
+      <div class="brief-strip" aria-label="今日简报速览">
+        <div class="brief-kpis">
+          <span class="kpi-chip kpi-blue">专注 <strong class="mono" id="kpi-focus-mins">0m</strong></span>
+          <span class="kpi-chip kpi-red">番茄 <strong class="mono" id="kpi-pomodoros">0</strong></span>
+          <span class="kpi-chip kpi-green">待办 <strong class="mono" id="kpi-completion">0/0</strong></span>
+        </div>
+        <div class="brief-pills">
+          <button type="button" class="brief-pill pill-almanac" data-goto="almanac">
+            <span class="pill-badge">黄历</span>
+            <span class="pill-text" id="brief-almanac-text">计算中...</span>
+          </button>
+          <button type="button" class="brief-pill pill-world" data-goto="world">
+            <span class="pill-badge">地球</span>
+            <span class="pill-text" id="brief-world-text">全球重大事件追踪</span>
+          </button>
+          <button type="button" class="brief-pill pill-news" data-goto="news">
+            <span class="pill-badge">头条</span>
+            <span class="pill-text" id="brief-news-text">今日科技与人文资讯</span>
+          </button>
+          <button type="button" class="brief-pill pill-history" data-goto="almanac">
+            <span class="pill-badge">历史</span>
+            <span class="pill-text" id="brief-history-text">历史上的今天</span>
+          </button>
+        </div>
+      </div>
+
+      <main class="workbench">
+        <section class="pane pane-left" aria-label="专注执行区">
+          <article class="panel panel-pomodoro accent-blue">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="panel-badge badge-blue mono">01</span>
+                <h2 class="panel-title">精密番茄钟</h2>
+              </div>
+              <div class="mode-switch" role="tablist" aria-label="计时模式">
+                <button type="button" class="mode-pill active" data-mode="focus" role="tab" aria-selected="true">专注</button>
+                <button type="button" class="mode-pill" data-mode="shortBreak" role="tab" aria-selected="false">短休</button>
+                <button type="button" class="mode-pill" data-mode="longBreak" role="tab" aria-selected="false">长休</button>
+              </div>
+            </div>
+
+            <div class="pomo-body">
+              <div class="dial-stage">
+                <svg class="dial-svg" viewBox="0 0 260 260" aria-hidden="true">
+                  <g class="dial-ticks" id="main-dial-ticks"></g>
+                  <circle class="dial-scanner" cx="130" cy="130" r="118" fill="none" stroke-dasharray="28 340"></circle>
+                  <circle class="dial-track" cx="130" cy="130" r="96" fill="none"></circle>
+                  <circle class="dial-progress" id="main-dial-progress" cx="130" cy="130" r="96" fill="none"></circle>
+                  <circle class="dial-inner-ring" cx="130" cy="130" r="82" fill="none"></circle>
+                </svg>
+
+                <div class="dial-readout">
+                  <span class="dial-status mono" id="timer-status-badge">STANDBY</span>
+                  <div class="dial-time mono" id="timer-display">25:00</div>
+                  <span class="dial-meta mono" id="timer-cycle-info">CYCLE #01 · 25M</span>
+                </div>
+              </div>
+
+              <div class="pomo-controls-col">
+                <div class="locked-target-box" id="locked-target-box">
+                  <div class="locked-target-label">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
+                    <span>当前锁定目标</span>
+                    <button type="button" class="btn-unlink hidden" id="btn-unlock-task">解除</button>
+                  </div>
+                  <div class="locked-target-title" id="locked-target-title">未锁定任务 — 点击下方待办的瞄准图标</div>
+                  <div class="locked-target-pips" id="locked-target-pips"></div>
+                </div>
+
+                <div class="timer-btn-row">
+                  <button type="button" class="btn-primary btn-timer-main" id="btn-timer-toggle">
+                    <span class="btn-icon-play" id="timer-toggle-icon">
+                      <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                    </span>
+                    <span id="timer-toggle-text">启动专注</span>
+                  </button>
+                  <button type="button" class="btn-secondary icon-only" id="btn-timer-reset" title="重置计时 (R)" aria-label="重置计时">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                  </button>
+                  <button type="button" class="btn-secondary icon-only" id="btn-timer-skip" title="完成并切换下一阶段" aria-label="跳过当前阶段">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
+                  </button>
+                </div>
+
+                <div class="audio-bar">
+                  <div class="audio-head">
+                    <span class="audio-label">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                      <span>声学白噪音</span>
+                    </span>
+                    <div class="eq-bars" id="audio-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                  </div>
+                  <div class="audio-pills" role="group" aria-label="环境白噪音选择">
+                    <button type="button" class="sound-pill active" data-sound="off">静音</button>
+                    <button type="button" class="sound-pill" data-sound="rain">静谧雨声</button>
+                    <button type="button" class="sound-pill" data-sound="white">柔和白噪</button>
+                    <button type="button" class="sound-pill" data-sound="drone">深空低频</button>
+                  </div>
+                  <div class="audio-vol-row">
+                    <span class="mono vol-label">VOL</span>
+                    <input type="range" id="audio-volume" min="0" max="100" value="35" aria-label="环境音量">
+                    <span class="mono vol-val" id="audio-vol-val">35%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel panel-todos accent-red">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="panel-badge badge-red mono">02</span>
+                <h2 class="panel-title" id="todo-panel-title">全部待办</h2>
+                <span class="badge-count mono" id="todo-count-badge">0</span>
+              </div>
+              <div class="todo-head-right">
+                <div class="todo-scope-tabs" role="tablist" aria-label="日期范围">
+                  <button type="button" class="scope-tab active" data-scope="all">全部日期</button>
+                  <button type="button" class="scope-tab" data-scope="day">仅当前日</button>
+                </div>
+                <div class="filter-tabs" role="tablist" aria-label="任务筛选">
+                  <button type="button" class="filter-tab active" data-filter="all">全部</button>
+                  <button type="button" class="filter-tab" data-filter="active">未完成</button>
+                  <button type="button" class="filter-tab" data-filter="done">已完成</button>
+                </div>
+                <button type="button" class="btn-primary btn-xs btn-new-todo" id="btn-open-todo-modal">+ 新增待办</button>
+              </div>
+            </div>
+
+            <div class="rollover-banner hidden" id="rollover-banner">
+              <div class="rollover-text">
+                <span class="rollover-dot"></span>
+                <span id="rollover-msg">昨日有 0 项未完成任务可结转</span>
+              </div>
+              <div class="rollover-actions">
+                <button type="button" class="btn-xs btn-blue-soft" id="btn-rollover-accept">一键结转</button>
+                <button type="button" class="btn-xs btn-ghost" id="btn-rollover-dismiss">忽略</button>
+              </div>
+            </div>
+
+            <form class="todo-add-form" id="todo-add-form" autocomplete="off">
+              <div class="priority-picker" role="group" aria-label="任务优先级">
+                <button type="button" class="prio-btn prio-p0" data-prio="P0">P0</button>
+                <button type="button" class="prio-btn prio-p1 active" data-prio="P1">P1</button>
+                <button type="button" class="prio-btn prio-p2" data-prio="P2">P2</button>
+              </div>
+              <input type="text" id="todo-input" class="todo-input" placeholder="输入今日任务，按 Enter 快速录入 (快捷键 N)..." maxlength="120" aria-label="新增任务标题">
+              <div class="est-stepper" title="预估番茄钟数">
+                <button type="button" class="step-btn" id="btn-est-minus" aria-label="减少预估">−</button>
+                <span class="mono est-val" id="todo-est-val">2</span>
+                <span class="est-unit">🍅</span>
+                <button type="button" class="step-btn" id="btn-est-plus" aria-label="增加预估">+</button>
+              </div>
+              <button type="submit" class="btn-add-todo" title="添加任务" aria-label="添加任务">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              </button>
+            </form>
+
+            <ul class="todo-list" id="todo-list" aria-label="任务列表"></ul>
+          </article>
+        </section>
+
+        <section class="pane pane-right" aria-label="习惯打卡、倒数日与日志导出区">
+          <article class="panel panel-hc accent-green">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="panel-badge badge-green mono">03</span>
+                <h2 class="panel-title">每日习惯打卡 & 重要倒数日</h2>
+                <span class="badge-count mono" id="habit-progress-badge">0/0</span>
+              </div>
+              <div class="hc-head-actions">
+                <button type="button" class="btn-secondary btn-xs" id="btn-open-add-habit">+ 习惯</button>
+                <button type="button" class="btn-blue-soft btn-xs" id="btn-open-add-countdown">+ 倒数日</button>
+              </div>
+            </div>
+
+            <div class="hc-split">
+              <!-- Left: Daily Habits Check-In + Streak + 7-Day Dots -->
+              <div class="hc-col hc-col-habits">
+                <div class="hc-col-head">
+                  <span class="hc-col-title">🔥 每日习惯打卡</span>
+                  <span class="hc-col-sub mono" id="habit-date-hint">今日 · 近7日轨</span>
+                </div>
+                <ul class="habit-list" id="habit-list" aria-label="每日习惯打卡列表"></ul>
+              </div>
+
+              <!-- Right: Important Countdowns (One-Time / Monthly / Yearly) -->
+              <div class="hc-col hc-col-cd">
+                <div class="hc-col-head">
+                  <span class="hc-col-title">⏳ 重要倒数日</span>
+                  <span class="hc-col-sub mono" id="cd-count-hint">按最近排序</span>
+                </div>
+                <ul class="countdown-list" id="countdown-list" aria-label="重要倒数日列表"></ul>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel panel-markdown accent-purple">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="panel-badge badge-purple mono">04</span>
+                <h2 class="panel-title">实时 Markdown 日志</h2>
+              </div>
+
+              <div class="md-toolbar">
+                <label class="toggle-chip" title="包含 Obsidian 兼容的 YAML Frontmatter">
+                  <input type="checkbox" id="toggle-yaml" checked>
+                  <span class="toggle-track"></span>
+                  <span class="mono">YAML</span>
+                </label>
+
+                <label class="toggle-chip" title="附加今日老黄历宜忌、收藏新闻与关注全球事件">
+                  <input type="checkbox" id="toggle-briefing" checked>
+                  <span class="toggle-track"></span>
+                  <span>含简报</span>
+                </label>
+
+                <div class="view-switch" role="tablist" aria-label="预览模式">
+                  <button type="button" class="view-tab active" data-md-view="preview" role="tab" aria-selected="true">渲染</button>
+                  <button type="button" class="view-tab" data-md-view="raw" role="tab" aria-selected="false">源码</button>
+                </div>
+
+                <button type="button" class="btn-secondary btn-sm" id="btn-copy-md" title="复制 Markdown">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                  <span id="copy-md-text">复制</span>
+                </button>
+
+                <button type="button" class="btn-primary btn-sm" id="btn-export-md" title="导出当日 .md 文件">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  <span>导出 .md</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="md-viewport">
+              <div class="md-rendered" id="md-preview"></div>
+              <pre class="md-raw mono hidden" id="md-raw"></pre>
+            </div>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <!-- =====================================================================
+         VIEW 2: 每日重大事件汇报 (Refined 3D Globe -> Click Jumps to 2D Flat Map)
+         ===================================================================== -->
+    <div class="page-view hidden" id="view-world">
+      <div class="world-layout">
+        <section class="panel world-stage-panel accent-blue">
+          <div class="panel-header world-stage-header">
+            <div class="panel-title-group">
+              <span class="panel-badge badge-red mono">GEO</span>
+              <h2 class="panel-title">全球重大事件态势（高清双层地图）</h2>
+            </div>
+
+            <div class="layer-switch" role="tablist" aria-label="地球与平面地图切换">
+              <button type="button" class="layer-btn active" data-layer="globe" role="tab" aria-selected="true">
+                <span>🌐 第一层 · 3D 地球模型</span>
+              </button>
+              <button type="button" class="layer-btn" data-layer="map" role="tab" aria-selected="false">
+                <span>🗺️ 第二层 · 2D 平面地图</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="world-subbar">
+            <div class="region-pills" role="group" aria-label="区域视角切换">
+              <button type="button" class="region-pill active" data-region="global">全球视野</button>
+              <button type="button" class="region-pill" data-region="apac">亚太</button>
+              <button type="button" class="region-pill" data-region="europe">欧洲</button>
+              <button type="button" class="region-pill" data-region="americas">美洲</button>
+              <button type="button" class="region-pill" data-region="mena">中东与非洲</button>
+            </div>
+            <div class="world-sub-actions">
+              <label class="toggle-chip" id="wrap-auto-rotate" title="开启或暂停地球自转">
+                <input type="checkbox" id="toggle-globe-spin" checked>
+                <span class="toggle-track"></span>
+                <span>自动自转</span>
+              </label>
+              <span class="world-hint" id="world-stage-hint">拖拽旋转地球 · 点击任意事件信标直接跳转 2D 平面地图</span>
+            </div>
+          </div>
+
+          <div class="geo-canvas-wrap">
+            <canvas id="world-globe-canvas" class="geo-canvas" aria-label="3D 地球事件模型"></canvas>
+            <canvas id="world-map-canvas" class="geo-canvas hidden" aria-label="2D 平面世界事件地图"></canvas>
+            <div class="map-tooltip hidden" id="world-tooltip"></div>
+          </div>
+
+          <div class="geo-legend">
+            <span class="legend-item"><i class="lg-dot c-blue"></i>科技突破</span>
+            <span class="legend-item"><i class="lg-dot c-red"></i>国际时事</span>
+            <span class="legend-item"><i class="lg-dot c-yellow"></i>全球财经</span>
+            <span class="legend-item"><i class="lg-dot c-green"></i>环境科学</span>
+            <span class="legend-item"><i class="lg-dot c-purple"></i>人文社科</span>
+          </div>
+        </section>
+
+        <section class="panel world-list-panel accent-red">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <span class="panel-badge badge-blue mono" id="world-count-badge">8</span>
+              <h2 class="panel-title">事件位置与详情汇报（点击直达 2D 定位）</h2>
+            </div>
+            <button type="button" class="btn-primary btn-sm" id="btn-open-add-event">+ 录入事件</button>
+          </div>
+
+          <div class="event-spotlight" id="event-spotlight"></div>
+
+          <div class="event-filter-bar">
+            <button type="button" class="ev-cat-chip active" data-ev-cat="all">全部</button>
+            <button type="button" class="ev-cat-chip c-blue" data-ev-cat="tech">科技</button>
+            <button type="button" class="ev-cat-chip c-red" data-ev-cat="geopolitics">时事</button>
+            <button type="button" class="ev-cat-chip c-yellow" data-ev-cat="economy">财经</button>
+            <button type="button" class="ev-cat-chip c-green" data-ev-cat="climate">科学</button>
+            <button type="button" class="ev-cat-chip c-purple" data-ev-cat="culture">人文</button>
+          </div>
+
+          <ul class="event-list" id="world-event-list"></ul>
+        </section>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         VIEW 3: 每日新闻 (Multi-Color 5-Channel News Hub)
+         ===================================================================== -->
+    <div class="page-view hidden" id="view-news">
+      <div class="news-layout">
+        <div class="panel news-toolbar-panel accent-yellow">
+          <div class="news-toolbar-top">
+            <div class="news-channels" role="tablist" aria-label="新闻频道">
+              <button type="button" class="ch-pill active" data-ch="all">全部资讯</button>
+              <button type="button" class="ch-pill ch-blue" data-ch="tech">科技前沿</button>
+              <button type="button" class="ch-pill ch-red" data-ch="world">时事事件</button>
+              <button type="button" class="ch-pill ch-purple" data-ch="culture">人文艺术</button>
+              <button type="button" class="ch-pill ch-yellow" data-ch="finance">商业财经</button>
+              <button type="button" class="ch-pill ch-green" data-ch="life">生活科学</button>
+              <button type="button" class="ch-pill ch-star" data-ch="bookmarked">★ 已收藏</button>
+            </div>
+
+            <div class="news-controls">
+              <input type="search" id="news-search" class="news-search-input" placeholder="搜索标题或关键词..." aria-label="搜索新闻">
+              <button type="button" class="btn-secondary btn-sm" id="btn-refresh-news" title="尝试拉取免 Key 实时科技资讯源">↻ 刷新实时源</button>
+              <button type="button" class="btn-primary btn-sm" id="btn-open-add-news">+ 手动收录</button>
+            </div>
+          </div>
+          <div class="news-status-bar">
+            <span id="news-status-text">加载中...</span>
+          </div>
+        </div>
+
+        <div class="news-grid" id="news-grid"></div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         VIEW 4: 老黄历（含逐时/十二时辰宜忌） & 历史上的今天
+         ===================================================================== -->
+    <div class="page-view hidden" id="view-almanac">
+      <div class="almanac-layout-v2">
+        <!-- Left Column: Full Traditional Old Almanac -->
+        <section class="panel almanac-card accent-red" aria-label="传统老黄历">
+          <div class="almanac-hero">
+            <div class="almanac-hero-left">
+              <div class="almanac-ym mono" id="alm-ym">2026年11月</div>
+              <div class="almanac-day-big mono" id="alm-day">27</div>
+              <div class="almanac-week" id="alm-week">星期五 · 射手座</div>
+            </div>
+            <div class="almanac-hero-right">
+              <div class="almanac-lunar-row">
+                <div class="almanac-lunar-main" id="alm-lunar-main">农历十月十九</div>
+                <span class="almanac-god-pill" id="alm-duty-god">黄道吉日 · 青龙</span>
+              </div>
+              <div class="almanac-ganzhi" id="alm-ganzhi">丙午年(马) · 己亥月 · 乙巳日</div>
+              <div class="almanac-term-pill" id="alm-term">距「大雪」还有 10 天</div>
+            </div>
+          </div>
+
+          <div class="almanac-body">
+            <div class="yiji-grid">
+              <div class="yiji-box yi-box">
+                <div class="yiji-badge yi-badge">宜</div>
+                <div class="yiji-tags" id="alm-yi"></div>
+              </div>
+              <div class="yiji-box ji-box">
+                <div class="yiji-badge ji-badge">忌</div>
+                <div class="yiji-tags" id="alm-ji"></div>
+              </div>
+            </div>
+
+            <div class="alm-meta-grid">
+              <div class="alm-meta-card"><span class="alm-k">建除十二神</span><strong class="alm-v" id="alm-jianchu">--</strong></div>
+              <div class="alm-meta-card"><span class="alm-k">五行纳音</span><strong class="alm-v" id="alm-nayin">--</strong></div>
+              <div class="alm-meta-card"><span class="alm-k">二十八星宿</span><strong class="alm-v" id="alm-mansion">--</strong></div>
+              <div class="alm-meta-card"><span class="alm-k">今日冲煞</span><strong class="alm-v" id="alm-clash">--</strong></div>
+              <div class="alm-meta-card"><span class="alm-k">吉神方位</span><strong class="alm-v" id="alm-dirs">--</strong></div>
+              <div class="alm-meta-card"><span class="alm-k">胎神占方</span><strong class="alm-v" id="alm-taishen">--</strong></div>
+            </div>
+
+            <div class="alm-gods-row">
+              <div class="alm-god-box god-good">
+                <span class="alm-k">吉神宜趋</span>
+                <strong id="alm-jishen">--</strong>
+              </div>
+              <div class="alm-god-box god-bad">
+                <span class="alm-k">凶神宜忌</span>
+                <strong id="alm-xiongshen">--</strong>
+              </div>
+            </div>
+
+            <div class="alm-pengzu">
+              <span class="alm-k">彭祖百忌</span>
+              <p id="alm-pengzu">--</p>
+            </div>
+
+            <div class="alm-tip-card">
+              <span class="alm-tip-badge">老黄历办公与生活指南</span>
+              <p id="alm-tip">--</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Column: Top Hourly / 12-Shichen Yi-Ji + Bottom On This Day -->
+        <div class="almanac-right-col">
+          <!-- Hourly / Shichen Auspicious Schedule -->
+          <section class="panel hourly-panel accent-yellow" aria-label="每小时宜忌与十二时辰">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="panel-badge badge-yellow mono">24H</span>
+                <h2 class="panel-title">每小时宜 / 忌（老黄历十二时辰）</h2>
+              </div>
+              <div class="hourly-switch" role="tablist" aria-label="时辰展示粒度">
+                <button type="button" class="hourly-tab active" data-hmode="24h" role="tab" aria-selected="true">24 小时逐时</button>
+                <button type="button" class="hourly-tab" data-hmode="shichen" role="tab" aria-selected="false">十二时辰 (2h)</button>
+              </div>
+            </div>
+
+            <div class="hourly-grid" id="hourly-grid"></div>
+          </section>
+
+          <!-- On This Day Timeline -->
+          <section class="panel history-card accent-green" aria-label="历史上的今天">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="panel-badge badge-green mono" id="history-mmdd-badge">11-27</span>
+                <h2 class="panel-title">历史上的今天</h2>
+                <span class="history-source-tag" id="history-source-tag">本地精选库</span>
+              </div>
+
+              <div class="history-controls">
+                <div class="filter-tabs" role="tablist" aria-label="历史分类">
+                  <button type="button" class="hist-tab active" data-hcat="all">全部</button>
+                  <button type="button" class="hist-tab" data-hcat="tech">科技</button>
+                  <button type="button" class="hist-tab" data-hcat="history">历史</button>
+                  <button type="button" class="hist-tab" data-hcat="culture">人文</button>
+                </div>
+                <button type="button" class="btn-secondary btn-sm" id="btn-sync-history">↻ 联网同步</button>
+              </div>
+            </div>
+
+            <div class="history-timeline" id="history-timeline"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         VIEW 5: 今日吃什么 (Time-Aware Google Multi-Color Wheel & Dish Library)
+         ===================================================================== -->
+    <div class="page-view hidden" id="view-food">
+      <div class="food-layout">
+        <!-- Left Column: Google 6-Color Lucky Wheel & Instant Result -->
+        <section class="panel food-wheel-panel accent-purple" aria-label="美食幸运转盘">
+          <div class="panel-header food-head-wrap">
+            <div class="panel-title-group">
+              <span class="panel-badge badge-purple mono">EAT</span>
+              <h2 class="panel-title" id="food-page-title">今天吃什么</h2>
+              <span class="food-auto-tag" id="food-auto-tag">自动匹配当前时段</span>
+            </div>
+
+            <div class="meal-slot-switch" role="tablist" aria-label="餐段切换">
+              <button type="button" class="meal-tab active" data-meal="auto" role="tab">自动</button>
+              <button type="button" class="meal-tab" data-meal="breakfast" role="tab">早上</button>
+              <button type="button" class="meal-tab" data-meal="lunch" role="tab">中午</button>
+              <button type="button" class="meal-tab" data-meal="dinner" role="tab">晚上</button>
+              <button type="button" class="meal-tab" data-meal="all" role="tab">全天</button>
+            </div>
+          </div>
+
+          <div class="food-tag-bar" role="group" aria-label="场景与口味筛选">
+            <button type="button" class="food-tag-pill active" data-ftag="all">全部口味</button>
+            <button type="button" class="food-tag-pill" data-ftag="takeout">外卖快手</button>
+            <button type="button" class="food-tag-pill" data-ftag="dinein">堂食解馋</button>
+            <button type="button" class="food-tag-pill" data-ftag="homecook">自己下厨</button>
+            <button type="button" class="food-tag-pill" data-ftag="healthy">减脂轻食</button>
+            <button type="button" class="food-tag-pill" data-ftag="warm">暖胃汤面</button>
+            <button type="button" class="food-tag-pill" data-ftag="spicy">重口爽辣</button>
+          </div>
+
+          <div class="food-wheel-stage">
+            <canvas id="food-wheel-canvas" class="food-wheel-canvas" aria-label="谷歌六色选餐大转盘"></canvas>
+            <div class="food-wheel-actions">
+              <button type="button" class="btn-primary btn-wheel-spin" id="btn-food-spin">🎯 启动转盘</button>
+              <button type="button" class="btn-secondary btn-sm" id="btn-food-shuffle">🔀 换一批候选</button>
+            </div>
+          </div>
+
+          <div class="food-result-card" id="food-result-card">
+            <div class="food-res-top">
+              <span class="food-res-badge" id="food-res-badge">今日推荐</span>
+              <div class="food-res-tags" id="food-res-tags"></div>
+            </div>
+            <div class="food-res-name" id="food-res-name">点击转盘中心 GO 或「启动转盘」帮你决定！</div>
+            <div class="food-res-note" id="food-res-note">系统会自动降低近 3 天已吃过菜品的权重，防连吃不腻。</div>
+            <div class="food-res-btns hidden" id="food-res-btns">
+              <button type="button" class="btn-primary btn-sm" id="btn-food-confirm">✓ 就吃这个！（记入今日餐单）</button>
+              <button type="button" class="btn-secondary btn-sm" id="btn-food-respin">↻ 再转一次</button>
+              <button type="button" class="btn-ghost btn-sm" id="btn-food-block">🚫 屏蔽忌口</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Column: Today's 3-Meal Log + 64+ Dish & Private Menu Library -->
+        <section class="panel food-lib-panel accent-blue" aria-label="今日三餐打卡与私房菜库">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <span class="panel-badge badge-blue mono" id="food-count-badge">64</span>
+              <h2 class="panel-title">今日三餐记录 & 私房菜单库</h2>
+            </div>
+            <button type="button" class="btn-primary btn-sm" id="btn-open-add-food">+ 添加私房菜</button>
+          </div>
+
+          <div class="meals-log-grid" id="meals-log-grid">
+            <div class="meal-log-card meal-b">
+              <div class="meal-log-head">
+                <span class="meal-log-title">🌅 早餐 <em class="mono">05–09</em></span>
+                <button type="button" class="meal-clear-btn hidden" data-clear-meal="breakfast" title="清空">×</button>
+              </div>
+              <div class="meal-log-val" id="meal-log-breakfast">未记录</div>
+            </div>
+            <div class="meal-log-card meal-l">
+              <div class="meal-log-head">
+                <span class="meal-log-title">☀️ 午餐 <em class="mono">11–13</em></span>
+                <button type="button" class="meal-clear-btn hidden" data-clear-meal="lunch" title="清空">×</button>
+              </div>
+              <div class="meal-log-val" id="meal-log-lunch">未记录</div>
+            </div>
+            <div class="meal-log-card meal-d">
+              <div class="meal-log-head">
+                <span class="meal-log-title">🌙 晚餐 <em class="mono">17–20</em></span>
+                <button type="button" class="meal-clear-btn hidden" data-clear-meal="dinner" title="清空">×</button>
+              </div>
+              <div class="meal-log-val" id="meal-log-dinner">未记录</div>
+            </div>
+          </div>
+
+          <div class="food-lib-toolbar">
+            <input type="search" id="food-search" class="news-search-input food-search-in" placeholder="搜索菜品或楼下宝藏店铺..." aria-label="搜索菜品">
+            <label class="toggle-chip" title="查看或恢复已屏蔽的忌口菜品">
+              <input type="checkbox" id="toggle-show-blocked">
+              <span class="toggle-track"></span>
+              <span>已屏蔽(<span id="food-blocked-count">0</span>)</span>
+            </label>
+          </div>
+
+          <ul class="food-dish-list" id="food-dish-list" aria-label="菜品列表"></ul>
+        </section>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         VIEW 6: 实时汇率与虚拟币行情 (10 Fiat + 7 Crypto -> CNY + Bidirectional Converter)
+         ===================================================================== -->
+    <div class="page-view hidden" id="view-rates">
+      <div class="rates-layout">
+        <!-- Top Bidirectional Converter & Toolbar -->
+        <section class="panel rates-conv-panel accent-blue" aria-label="实时双向汇率换算器">
+          <div class="panel-header rates-head-wrap">
+            <div class="panel-title-group">
+              <span class="panel-badge badge-blue mono">FX &amp; CRYPTO</span>
+              <h2 class="panel-title">实时汇率 &amp; 虚拟币行情（兑人民币 CNY）</h2>
+              <span class="rates-status-badge mono" id="rates-status-badge">参考汇率 · 加载实时源中</span>
+            </div>
+            <div class="rates-head-actions">
+              <div class="view-switch" role="tablist" aria-label="涨跌配色习惯">
+                <button type="button" class="rc-tab active" data-rcmode="cn" role="tab">红涨绿跌</button>
+                <button type="button" class="rc-tab" data-rcmode="intl" role="tab">绿涨红跌</button>
+              </div>
+              <button type="button" class="btn-primary btn-sm" id="btn-rates-refresh">↻ 立即刷新</button>
+            </div>
+          </div>
+
+          <div class="conv-body">
+            <div class="conv-box">
+              <div class="conv-box-top">
+                <select id="conv-asset-select" class="conv-select" aria-label="选择外币或虚拟币"></select>
+                <span class="conv-unit-hint mono" id="conv-unit-hint">1 USD = ¥7.2480</span>
+              </div>
+              <input type="number" id="conv-foreign-input" class="conv-input mono" value="100" step="any" min="0" aria-label="外币或虚拟币金额">
+            </div>
+
+            <button type="button" class="btn-conv-swap" id="btn-conv-swap" title="切换主输入方向" aria-label="切换换算方向">⇄</button>
+
+            <div class="conv-box conv-box-cny">
+              <div class="conv-box-top">
+                <span class="conv-cny-label"><strong>🇨🇳 CNY</strong> 人民币</span>
+                <span class="conv-unit-hint mono" id="conv-usd-hint">实时中价</span>
+              </div>
+              <input type="number" id="conv-cny-input" class="conv-input mono" value="724.80" step="any" min="0" aria-label="人民币金额">
+            </div>
+          </div>
+
+          <div class="conv-presets">
+            <span class="conv-preset-lbl">快捷换算：</span>
+            <button type="button" class="conv-preset-btn mono" data-amt="1">1</button>
+            <button type="button" class="conv-preset-btn mono" data-amt="10">10</button>
+            <button type="button" class="conv-preset-btn mono" data-amt="100">100</button>
+            <button type="button" class="conv-preset-btn mono" data-amt="1000">1,000</button>
+            <button type="button" class="conv-preset-btn mono" data-amt="10000">10,000</button>
+            <span class="conv-auto-tip">· 前台每 30 秒自动更新 · 点击下方卡片可一键切换换算币种或星标置顶到大封面</span>
+          </div>
+        </section>
+
+        <!-- Bottom Market Cards Grid -->
+        <section class="panel rates-grid-panel accent-green" aria-label="全部汇率与币价清单">
+          <div class="rates-filter-bar">
+            <div class="rates-filter-pills" role="tablist" aria-label="资产类别筛选">
+              <button type="button" class="rf-pill active" data-rf="all">全部资产 (17)</button>
+              <button type="button" class="rf-pill rf-blue" data-rf="fiat">法定货币 (10)</button>
+              <button type="button" class="rf-pill rf-yellow" data-rf="crypto">虚拟币 (7)</button>
+              <button type="button" class="rf-pill rf-star" data-rf="pinned">★ 大封面自选</button>
+            </div>
+            <input type="search" id="rates-search" class="news-search-input rates-search-in" placeholder="搜索 USD / 美元 / 日元 / BTC / USDT..." aria-label="搜索币种">
+          </div>
+
+          <div class="rates-card-grid" id="rates-card-grid"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         VIEW 7: 实时天气详情二级页面 (Wind Compass, AQI, UV, Sun Arc & Life Advice)
+         ===================================================================== -->
+    <div class="page-view hidden" id="view-weather">
+      <div class="weather-page-layout">
+        <!-- Top Hero Summary & City Switcher -->
+        <section class="panel wx-page-hero accent-blue" aria-label="实时天气总览与城市切换">
+          <div class="wx-hero-body">
+            <div class="wx-hero-left">
+              <span class="wx-hero-icon" id="wx-page-icon" aria-hidden="true">⛅</span>
+              <div class="wx-hero-info">
+                <div class="wx-hero-city-line">
+                  <span class="panel-badge badge-blue mono">WEATHER</span>
+                  <h2 class="wx-hero-city" id="wx-page-city">上海</h2>
+                  <span class="wx-loc-tag" id="wx-page-loc-tag">IP 自动定位</span>
+                  <span class="wx-pop-updated mono" id="wx-page-updated">实时同步</span>
+                </div>
+                <div class="wx-hero-temp-line">
+                  <span class="wx-hero-temp mono" id="wx-page-temp">--°</span>
+                  <span class="wx-hero-desc" id="wx-page-desc">天气同步中</span>
+                  <span class="wx-hero-hilo mono" id="wx-page-hilo">低 --° · 高 --°</span>
+                  <span class="wx-hero-meta">体感 <strong class="mono" id="wx-page-feels">--°</strong> · 湿度 <strong class="mono" id="wx-page-hum">--%</strong> · 降水概率 <strong class="mono" id="wx-page-rain">--%</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="wx-hero-right">
+              <div class="wx-page-search-row">
+                <input type="search" class="wx-city-input" id="wx-page-city-input" placeholder="搜索城市切换（如 北京 / 成都 / 东京）..." autocomplete="off">
+                <button type="button" class="btn-secondary btn-xs" id="btn-wx-page-auto" title="恢复按当前 IP 自动定位">自动定位</button>
+                <button type="button" class="btn-primary btn-xs" id="btn-wx-page-refresh">↻ 刷新</button>
+              </div>
+              <div class="wx-city-results wx-page-city-results" id="wx-page-city-results"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2-Column Rich Details Grid -->
+        <div class="wx-page-grid">
+          <!-- Left Column: 24h Curve + 8-Day Forecast -->
+          <div class="wx-page-col-left">
+            <section class="panel accent-blue" aria-label="未来 24 小时温度趋势">
+              <div class="panel-header">
+                <div class="panel-title-group">
+                  <span class="panel-badge badge-blue mono">NEXT 24H</span>
+                  <h2 id="wx-page-24h-title">未来 24 小时逐时天气趋势</h2>
+                </div>
+                <span class="wx-hour-readout mono" id="wx-page-hour-readout">悬停曲线查看逐时温度、风速与紫外线</span>
+              </div>
+              <div class="wx-page-chart-pad">
+                <div class="wx-chart-wrap" id="wx-page-hourly-chart"></div>
+              </div>
+            </section>
+
+            <section class="panel accent-green wx-page-daily-panel" aria-label="未来一周天气预报与简述">
+              <div class="panel-header">
+                <div class="panel-title-group">
+                  <span class="panel-badge badge-green mono">7-DAY FORECAST</span>
+                  <h2>未来一周温度与天气简述</h2>
+                </div>
+                <span class="wx-week-badge" id="wx-page-week-badge">7日趋势</span>
+              </div>
+              <div class="wx-page-daily-body">
+                <p class="wx-week-summary" id="wx-page-week-summary">正在加载未来一周天气趋势简述...</p>
+                <ul class="wx-daily-list" id="wx-page-daily-list"></ul>
+              </div>
+            </section>
+          </div>
+
+          <!-- Right Column: 4 Core Metric Cards (Wind / AQI / UV / Sun) + 6 Life Advice Cards -->
+          <div class="wx-page-col-right">
+            <div class="wx-detail-quad">
+              <!-- Card 1: Wind Direction Compass & Beaufort Scale -->
+              <article class="panel wx-dcard accent-blue">
+                <div class="wx-dcard-head">
+                  <span class="wx-dcard-title">🧭 风向与风力</span>
+                  <span class="wx-dcard-badge blue mono" id="wx-d-wind-level">--级</span>
+                </div>
+                <div class="wx-wind-body">
+                  <div class="wx-compass-box" aria-hidden="true">
+                    <svg class="wx-compass-svg" viewBox="0 0 88 88">
+                      <circle class="wx-cmp-ring" cx="44" cy="44" r="36" />
+                      <text class="wx-cmp-dir" x="44" y="16" text-anchor="middle">北</text>
+                      <text class="wx-cmp-dir" x="74" y="47" text-anchor="middle">东</text>
+                      <text class="wx-cmp-dir" x="44" y="79" text-anchor="middle">南</text>
+                      <text class="wx-cmp-dir" x="14" y="47" text-anchor="middle">西</text>
+                      <g id="wx-compass-needle" transform="rotate(0 44 44)">
+                        <polygon class="wx-cmp-arrow-n" points="44,20 49,44 44,40 39,44" />
+                        <polygon class="wx-cmp-arrow-s" points="44,68 48,44 44,48 40,44" />
+                        <circle class="wx-cmp-hub" cx="44" cy="44" r="3.5" />
+                      </g>
+                    </svg>
+                  </div>
+                  <div class="wx-wind-stats">
+                    <div class="wx-dcard-big" id="wx-d-wind-dir">--风</div>
+                    <div class="wx-dcard-sub mono" id="wx-d-wind-speed">-- km/h · 0°</div>
+                    <div class="wx-dcard-note" id="wx-d-wind-max">今日最大阵风 -- km/h</div>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Card 2: Air Quality (AQI & Pollutants) -->
+              <article class="panel wx-dcard accent-green">
+                <div class="wx-dcard-head">
+                  <span class="wx-dcard-title">🍃 空气质量 AQI</span>
+                  <span class="wx-dcard-badge green" id="wx-d-aqi-badge">优</span>
+                </div>
+                <div class="wx-aqi-top">
+                  <span class="wx-dcard-big mono" id="wx-d-aqi-val">--</span>
+                  <span class="wx-dcard-sub">US AQI 实时指数</span>
+                </div>
+                <div class="wx-meter-track"><div class="wx-meter-fill wx-meter-aqi" id="wx-d-aqi-bar" style="width:18%"></div></div>
+                <div class="wx-pollutants mono">
+                  <span>PM2.5 <strong id="wx-d-pm25">--</strong></span>
+                  <span>PM10 <strong id="wx-d-pm10">--</strong></span>
+                  <span>O₃ <strong id="wx-d-o3">--</strong></span>
+                  <span>NO₂ <strong id="wx-d-no2">--</strong></span>
+                </div>
+                <div class="wx-dcard-note" id="wx-d-aqi-advice">空气质量监测同步中...</div>
+              </article>
+
+              <!-- Card 3: UV Index, Pressure & Cloud Cover -->
+              <article class="panel wx-dcard accent-yellow">
+                <div class="wx-dcard-head">
+                  <span class="wx-dcard-title">☀️ 紫外线与气压</span>
+                  <span class="wx-dcard-badge yellow" id="wx-d-uv-badge">弱</span>
+                </div>
+                <div class="wx-aqi-top">
+                  <span class="wx-dcard-big mono" id="wx-d-uv-val">--</span>
+                  <span class="wx-dcard-sub" id="wx-d-uv-peak">今日峰值 UV --</span>
+                </div>
+                <div class="wx-meter-track"><div class="wx-meter-fill wx-meter-uv" id="wx-d-uv-bar" style="width:20%"></div></div>
+                <div class="wx-pollutants mono">
+                  <span>气压 <strong id="wx-d-pressure">-- hPa</strong></span>
+                  <span>云量 <strong id="wx-d-cloud">--%</strong></span>
+                </div>
+                <div class="wx-dcard-note" id="wx-d-uv-advice">紫外线评估同步中...</div>
+              </article>
+
+              <!-- Card 4: Sunrise & Sunset Solar Arc -->
+              <article class="panel wx-dcard accent-red">
+                <div class="wx-dcard-head">
+                  <span class="wx-dcard-title">🌅 日出与日落</span>
+                  <span class="wx-dcard-badge yellow mono" id="wx-sun-badge">太阳轨迹</span>
+                </div>
+                <div class="wx-sun-arc-wrap" id="wx-sun-arc-wrap"></div>
+                <div class="wx-dcard-note" id="wx-sun-duration">正在计算今日昼长...</div>
+              </article>
+            </div>
+
+            <!-- Life Advice 6-Tile Panel -->
+            <section class="panel accent-purple wx-advice-panel" aria-label="今日生活建议">
+              <div class="panel-header">
+                <div class="panel-title-group">
+                  <span class="panel-badge badge-purple mono">LIFE ADVICE</span>
+                  <h2>今日出行与生活建议</h2>
+                </div>
+                <span class="wx-pop-updated">基于实时气温、风力、降水、UV 与空气质量智能生成</span>
+              </div>
+              <div class="wx-advice-grid" id="wx-advice-grid"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Fixed Bottom Navigation Bar (Visible <= 860px) -->
+    <nav class="mobile-bottom-nav" role="tablist" aria-label="移动端底部导航">
+      <button type="button" class="mob-tab mob-cover active" data-view="cover">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>
+        <span>封面</span>
+      </button>
+      <button type="button" class="mob-tab mob-blue" data-view="workspace">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>
+        <span>工作台</span>
+      </button>
+      <button type="button" class="mob-tab mob-red" data-view="world">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><line x1="3" y1="12" x2="21" y2="12"></line><path d="M12 3a14.5 14.5 0 0 1 0 18 14.5 14.5 0 0 1 0-18"></path></svg>
+        <span>地球</span>
+      </button>
+      <button type="button" class="mob-tab mob-yellow" data-view="news">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path><line x1="10" y1="7" x2="18" y2="7"></line><line x1="10" y1="12" x2="18" y2="12"></line><line x1="10" y1="17" x2="15" y2="17"></line></svg>
+        <span>新闻</span>
+      </button>
+      <button type="button" class="mob-tab mob-green" data-view="almanac">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+        <span>黄历</span>
+      </button>
+      <button type="button" class="mob-tab mob-purple" data-view="food">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path></svg>
+        <span>吃什么</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Fullscreen Focus HUD Overlay -->
+  <div class="hud-overlay hidden" id="hud-overlay" role="dialog" aria-modal="true" aria-label="全屏专注 HUD">
+    <div class="hud-top">
+      <div class="hud-tag mono">
+        <span class="g-dots"><i class="dot-b"></i><i class="dot-r"></i><i class="dot-y"></i><i class="dot-g"></i></span>
+        <span>AETHER // FOCUS HUD MODE</span>
+      </div>
+      <button type="button" class="btn-secondary btn-sm" id="btn-exit-hud">退出 HUD (Esc)</button>
+    </div>
+
+    <div class="hud-center">
+      <div class="hud-dial-stage">
+        <svg class="dial-svg hud-dial-svg" viewBox="0 0 260 260" aria-hidden="true">
+          <g class="dial-ticks" id="hud-dial-ticks"></g>
+          <circle class="dial-scanner" cx="130" cy="130" r="118" fill="none" stroke-dasharray="32 336"></circle>
+          <circle class="dial-track" cx="130" cy="130" r="96" fill="none"></circle>
+          <circle class="dial-progress" id="hud-dial-progress" cx="130" cy="130" r="96" fill="none"></circle>
+          <circle class="dial-inner-ring" cx="130" cy="130" r="82" fill="none"></circle>
+        </svg>
+        <div class="dial-readout hud-readout">
+          <span class="dial-status mono" id="hud-status-badge">FOCUS</span>
+          <div class="dial-time hud-time mono" id="hud-timer-display">25:00</div>
+          <span class="dial-meta mono" id="hud-cycle-info">CYCLE #01</span>
+        </div>
+      </div>
+
+      <div class="hud-target">
+        <span class="hud-target-label mono">LOCKED TARGET</span>
+        <h2 class="hud-target-title" id="hud-target-title">自由专注时段</h2>
+        <div class="locked-target-pips hud-pips" id="hud-target-pips"></div>
+      </div>
+
+      <div class="hud-controls">
+        <button type="button" class="btn-primary btn-hud-toggle" id="btn-hud-toggle">启动专注</button>
+        <button type="button" class="btn-secondary" id="btn-hud-reset">重置</button>
+        <button type="button" class="btn-secondary" id="btn-hud-skip">下一阶段</button>
+      </div>
+
+      <div class="hud-sound-strip">
+        <span class="mono">AUDIO:</span>
+        <button type="button" class="sound-pill" data-sound="off">静音</button>
+        <button type="button" class="sound-pill" data-sound="rain">静谧雨声</button>
+        <button type="button" class="sound-pill" data-sound="white">柔和白噪</button>
+        <button type="button" class="sound-pill" data-sound="drone">深空低频</button>
+      </div>
+    </div>
+
+    <div class="hud-footer mono">
+      <span>SPACE 启停</span><span>·</span><span>R 重置</span><span>·</span><span>ESC 返回</span>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <dialog class="cockpit-dialog" id="settings-dialog" aria-labelledby="settings-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <span class="panel-badge badge-blue mono">SETTINGS</span>
+          <h3 id="settings-title">系统参数与数据备份</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-settings" aria-label="关闭设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="dialog-body">
+        <section class="cfg-section cfg-sync-section">
+          <h4>☁ 每 1 分钟智能无损跨端云同步（Cloudflare Pages + KV）</h4>
+          <p class="cfg-desc" id="sync-status-desc">连接同步口令后，每 1 分钟自动执行「先拉取 → 按 ID 无损合并 → 再上传」（新增待办绝不覆盖旧待办，无改动不消耗 KV 写入额度）。</p>
+          <div class="cfg-sync-row">
+            <input type="password" id="cfg-sync-pass" class="sync-pass-input" placeholder="输入你在 Cloudflare 设置的同步口令..." autocomplete="current-password">
+            <button type="button" class="btn-primary btn-sm" id="btn-sync-connect">连接并同步</button>
+          </div>
+          <label class="cfg-checkbox" style="margin-top:9px">
+            <input type="checkbox" id="cfg-auto-sync-5s" checked>
+            <span>开启前台每 1 分钟自动合并同步（关闭后转为修改提醒 + 手动确认上传）</span>
+          </label>
+          <div class="cfg-inline-actions" style="margin-top:8px">
+            <button type="button" class="btn-secondary btn-xs" id="btn-sync-pull">↓ 拉取并合并</button>
+            <button type="button" class="btn-secondary btn-xs" id="btn-sync-push">↑ 合并并上传</button>
+            <button type="button" class="btn-secondary btn-xs" id="btn-sync-disconnect">断开云同步</button>
+          </div>
+        </section>
+
+        <section class="cfg-section cfg-sync-section">
+          <h4>🔔 待办提醒邮箱 & 系统通知（自动同步至云端）</h4>
+          <p class="cfg-desc">填写收件邮箱并在 Cloudflare Pages 配置免费 <code>RESEND_API_KEY</code>，即可在待办到点时发送提醒邮件。</p>
+          <div class="cfg-sync-row">
+            <input type="email" id="cfg-notify-email" class="sync-pass-input" placeholder="收件邮箱，例如 you@example.com">
+            <button type="button" class="btn-secondary btn-sm" id="btn-save-email">保存</button>
+          </div>
+          <div class="cfg-inline-actions" style="margin-top:8px">
+            <button type="button" class="btn-secondary btn-xs" id="btn-test-email">📧 发送测试邮件</button>
+            <button type="button" class="btn-secondary btn-xs" id="btn-req-notify">🔔 授权浏览器通知</button>
+          </div>
+        </section>
+
+        <section class="cfg-section">
+          <h4>番茄钟时长参数（分钟）</h4>
+          <div class="cfg-grid-3">
+            <label class="cfg-input-group"><span>专注时长</span><input type="number" id="cfg-focus-min" min="1" max="120" value="25"></label>
+            <label class="cfg-input-group"><span>短休时长</span><input type="number" id="cfg-short-min" min="1" max="30" value="5"></label>
+            <label class="cfg-input-group"><span>长休时长</span><input type="number" id="cfg-long-min" min="1" max="60" value="15"></label>
+          </div>
+          <div class="cfg-checks">
+            <label class="cfg-checkbox"><input type="checkbox" id="cfg-auto-start-break"><span>专注结束后自动开始休息倒计时</span></label>
+            <label class="cfg-checkbox"><input type="checkbox" id="cfg-sound-chime" checked><span>阶段完成时播放提示音</span></label>
+          </div>
+          <div class="cfg-inline-actions">
+            <button type="button" class="btn-primary btn-sm" id="btn-save-settings">保存计时参数</button>
+            <button type="button" class="btn-secondary btn-sm" id="btn-test-chime">试听提示音</button>
+          </div>
+        </section>
+
+        <section class="cfg-section">
+          <h4>本地数据备份与迁移（纯离线 JSON）</h4>
+          <p class="cfg-desc">所有待办、复盘、收藏资讯与全球事件均保存在本地浏览器存储中，支持随时导出/恢复。</p>
+          <div class="cfg-inline-actions">
+            <button type="button" class="btn-secondary btn-sm" id="btn-export-json">导出全量 JSON 备份</button>
+            <label class="btn-secondary btn-sm file-trigger">
+              <span>导入 JSON 恢复</span>
+              <input type="file" id="input-import-json" accept=".json,application/json" hidden>
+            </label>
+            <button type="button" class="btn-secondary btn-sm" id="btn-load-demo">重置演示数据</button>
+          </div>
+        </section>
+
+        <section class="cfg-section">
+          <h4>键盘快捷键</h4>
+          <div class="shortcut-list mono">
+            <div><kbd>0</kbd> <span>返回总览大封面</span></div>
+            <div><kbd>1-7</kbd> <span>切换七大二级页面</span></div>
+            <div><kbd>Space</kbd> <span>启停番茄钟</span></div>
+            <div><kbd>F</kbd> <span>全屏专注 HUD</span></div>
+            <div><kbd>R</kbd> <span>重置倒计时</span></div>
+            <div><kbd>Esc</kbd> <span>退出 HUD / 返回封面</span></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Add Global Event Modal -->
+  <dialog class="cockpit-dialog" id="add-event-dialog" aria-labelledby="add-event-title">
+    <form class="dialog-shell" id="form-add-event">
+      <div class="dialog-header">
+        <div>
+          <span class="panel-badge badge-red mono">GEO EVENT</span>
+          <h3 id="add-event-title">录入全球重大事件</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-add-event" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <label class="cfg-input-group"><span>事件标题 *</span><input type="text" id="ev-in-title" required maxlength="80" placeholder="输入重大事件标题..."></label>
+        <div class="cfg-grid-2">
+          <label class="cfg-input-group"><span>快速选择城市坐标</span><select id="ev-in-preset"></select></label>
+          <label class="cfg-input-group">
+            <span>事件分类</span>
+            <select id="ev-in-cat">
+              <option value="tech">科技突破（蓝）</option>
+              <option value="geopolitics">国际时事（红）</option>
+              <option value="economy">全球财经（黄）</option>
+              <option value="climate">环境科学（绿）</option>
+              <option value="culture">人文社科（紫）</option>
+            </select>
+          </label>
+        </div>
+        <div class="cfg-grid-3">
+          <label class="cfg-input-group"><span>地点名称 *</span><input type="text" id="ev-in-loc" required value="中国 · 北京"></label>
+          <label class="cfg-input-group"><span>纬度 Lat</span><input type="number" id="ev-in-lat" step="0.01" min="-85" max="85" value="39.90"></label>
+          <label class="cfg-input-group"><span>经度 Lng</span><input type="number" id="ev-in-lng" step="0.01" min="-180" max="180" value="116.40"></label>
+        </div>
+        <label class="cfg-input-group"><span>事件描述与影响分析 *</span><textarea id="ev-in-summary" rows="3" required placeholder="简述核心进展、影响范围及值得关注的要点..."></textarea></label>
+        <div class="cfg-inline-actions">
+          <button type="submit" class="btn-primary btn-sm">添加到地球与 2D 平面地图</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-cancel-add-event">取消</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add Daily News Modal -->
+  <dialog class="cockpit-dialog" id="add-news-dialog" aria-labelledby="add-news-title">
+    <form class="dialog-shell" id="form-add-news">
+      <div class="dialog-header">
+        <div>
+          <span class="panel-badge badge-yellow mono">NEWS</span>
+          <h3 id="add-news-title">手动收录每日资讯</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-add-news" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <label class="cfg-input-group"><span>新闻标题 *</span><input type="text" id="nw-in-title" required maxlength="100" placeholder="输入资讯标题..."></label>
+        <div class="cfg-grid-2">
+          <label class="cfg-input-group">
+            <span>所属频道</span>
+            <select id="nw-in-ch">
+              <option value="tech">科技前沿（蓝）</option>
+              <option value="world">时事事件（红）</option>
+              <option value="culture">人文艺术（紫）</option>
+              <option value="finance">商业财经（黄）</option>
+              <option value="life">生活科学（绿）</option>
+            </select>
+          </label>
+          <label class="cfg-input-group"><span>来源媒体</span><input type="text" id="nw-in-source" value="手动收录"></label>
+        </div>
+        <label class="cfg-input-group"><span>摘要内容 *</span><textarea id="nw-in-summary" rows="3" required placeholder="摘录核心观点或事件概要..."></textarea></label>
+        <label class="cfg-input-group"><span>原文链接（可选）</span><input type="url" id="nw-in-url" placeholder="https://..."></label>
+        <div class="cfg-inline-actions">
+          <button type="submit" class="btn-primary btn-sm">收录到每日新闻</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-cancel-add-news">取消</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add Custom Dish Modal -->
+  <dialog class="cockpit-dialog" id="add-food-dialog" aria-labelledby="add-food-title">
+    <form class="dialog-shell" id="form-add-food">
+      <div class="dialog-header">
+        <div>
+          <span class="panel-badge badge-purple mono">MY MENU</span>
+          <h3 id="add-food-title">添加私房菜 / 附近宝藏店</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-add-food" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <label class="cfg-input-group">
+          <span>菜品或店名 *</span>
+          <input type="text" id="fd-in-name" required maxlength="40" placeholder="例如：楼下老张牛肉面 / 自己煎鸡排">
+        </label>
+        <div class="cfg-input-group">
+          <span>适用时段（可多选）</span>
+          <div class="fd-check-row">
+            <label class="cfg-checkbox"><input type="checkbox" name="fd-meal" value="breakfast"><span>早上</span></label>
+            <label class="cfg-checkbox"><input type="checkbox" name="fd-meal" value="lunch" checked><span>中午</span></label>
+            <label class="cfg-checkbox"><input type="checkbox" name="fd-meal" value="dinner" checked><span>晚上</span></label>
+          </div>
+        </div>
+        <div class="cfg-input-group">
+          <span>口味与场景标签（可多选）</span>
+          <div class="fd-check-row">
+            <label class="cfg-checkbox"><input type="checkbox" name="fd-tag" value="takeout" checked><span>外卖快手</span></label>
+            <label class="cfg-checkbox"><input type="checkbox" name="fd-tag" value="dinein"><span>堂食解馋</span></label>
+            <label class="cfg-checkbox"><input type="checkbox" name="fd-tag" value="homecook"><span>自己下厨</span></label>
+            <label class="cfg-checkbox"><input type="checkbox" name="fd-tag" value="healthy"><span>减脂轻食</span></label>
+            <label class="cfg-checkbox"><input type="checkbox" name="fd-tag" value="warm"><span>暖胃汤面</span></label>
+            <label class="cfg-checkbox"><input type="checkbox" name="fd-tag" value="spicy"><span>重口爽辣</span></label>
+          </div>
+        </div>
+        <label class="cfg-input-group">
+          <span>推荐理由 / 备注（可选）</span>
+          <input type="text" id="fd-in-note" maxlength="60" placeholder="例如：加一份卤蛋绝配，步行 5 分钟可达">
+        </label>
+        <div class="cfg-inline-actions">
+          <button type="submit" class="btn-primary btn-sm">加入私房菜单并同步</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-cancel-add-food">取消</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add / Edit To-Do Modal with Date, Time & Multi-Channel Reminders -->
+  <dialog class="cockpit-dialog" id="todo-modal" aria-labelledby="todo-modal-title">
+    <form class="dialog-shell" id="form-todo-modal">
+      <div class="dialog-header">
+        <div>
+          <span class="panel-badge badge-red mono">TASK &amp; REMINDER</span>
+          <h3 id="todo-modal-title">新增待办事项</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-todo-modal" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <input type="hidden" id="td-in-id">
+        <input type="hidden" id="td-in-orig-date">
+
+        <label class="cfg-input-group">
+          <span>待办内容 *</span>
+          <input type="text" id="td-in-title" required maxlength="120" placeholder="例如：下午 3 点项目进度对齐会 / 准备周报">
+        </label>
+
+        <div class="cfg-grid-3">
+          <label class="cfg-input-group">
+            <span>执行日期</span>
+            <input type="date" id="td-in-date" required>
+          </label>
+          <label class="cfg-input-group">
+            <span>提醒时间（可选）</span>
+            <input type="time" id="td-in-time">
+          </label>
+          <label class="cfg-input-group">
+            <span>提前提醒</span>
+            <select id="td-in-lead">
+              <option value="0">准点提醒</option>
+              <option value="5">提前 5 分钟</option>
+              <option value="15">提前 15 分钟</option>
+              <option value="30">提前 30 分钟</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="cfg-grid-2">
+          <label class="cfg-input-group">
+            <span>优先级</span>
+            <select id="td-in-prio">
+              <option value="P0">P0 · 紧急核心（红）</option>
+              <option value="P1" selected>P1 · 重要推进（黄）</option>
+              <option value="P2">P2 · 常规事项（蓝）</option>
+            </select>
+          </label>
+          <label class="cfg-input-group">
+            <span>预估番茄钟数</span>
+            <input type="number" id="td-in-est" min="1" max="12" value="2">
+          </label>
+        </div>
+
+        <div class="cfg-input-group">
+          <span>提醒方式（设定时间后自动触发，可多选）</span>
+          <div class="reminder-channel-grid">
+            <label class="ch-check-pill"><input type="checkbox" id="td-ch-popup" checked><span>🪟 页内强弹窗</span></label>
+            <label class="ch-check-pill"><input type="checkbox" id="td-ch-sound" checked><span>🔊 声音提醒</span></label>
+            <label class="ch-check-pill"><input type="checkbox" id="td-ch-notify"><span>🔔 系统通知</span></label>
+            <label class="ch-check-pill"><input type="checkbox" id="td-ch-email"><span>📧 邮件提醒</span></label>
+          </div>
+        </div>
+
+        <label class="cfg-input-group">
+          <span>备注说明（可选）</span>
+          <textarea id="td-in-note" rows="2" placeholder="会议链接、地点、关键要点等..."></textarea>
+        </label>
+
+        <div class="cfg-inline-actions" style="justify-content:space-between">
+          <div class="cfg-inline-actions">
+            <button type="submit" class="btn-primary btn-sm" id="btn-submit-todo-modal">保存并同步云端</button>
+            <button type="button" class="btn-secondary btn-sm" id="btn-cancel-todo-modal">取消</button>
+          </div>
+          <button type="button" class="btn-secondary btn-sm" id="btn-todo-export-ics" title="生成 .ics 日程文件，写入手机/电脑系统日历，关闭浏览器也能准时响铃">📅 加入系统日历 (.ics)</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Strong Interactive Reminder Alert Dialog -->
+  <dialog class="cockpit-dialog reminder-alert-dialog" id="reminder-alert-dialog" aria-labelledby="rem-alert-title">
+    <div class="dialog-shell">
+      <div class="rem-alert-banner">
+        <div class="rem-alert-head">
+          <span class="rem-bell-pulse">⏰</span>
+          <span class="mono" id="rem-alert-meta">待办定时提醒</span>
+        </div>
+        <span class="panel-badge" id="rem-alert-prio" style="background:rgba(255,255,255,0.22);color:#fff">P0</span>
+      </div>
+      <div class="dialog-body">
+        <h3 class="rem-alert-title" id="rem-alert-title">待办事项标题</h3>
+        <p class="rem-alert-note hidden" id="rem-alert-note"></p>
+        <div class="rem-alert-status hidden" id="rem-alert-email-status"></div>
+        <div class="rem-alert-actions">
+          <button type="button" class="btn-primary btn-sm" id="btn-rem-complete">✓ 标记完成</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-rem-snooze-5">⏰ 5 分钟后提醒</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-rem-snooze-15">⏰ 15 分钟后提醒</button>
+          <button type="button" class="btn-ghost btn-sm" id="btn-rem-dismiss">知道了</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Add / Edit Habit Modal (With 5 Built-in Presets & Quantified Target/Step/Unit) -->
+  <dialog class="cockpit-dialog" id="add-habit-dialog" aria-labelledby="add-habit-title">
+    <form class="dialog-shell" id="form-add-habit">
+      <div class="dialog-header">
+        <div>
+          <span class="panel-badge badge-green mono">HABIT</span>
+          <h3 id="add-habit-title">新增每日习惯</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-add-habit" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <input type="hidden" id="hb-in-id" value="">
+
+        <div class="hc-preset-block">
+          <span class="hc-preset-lbl">固定快捷习惯模板（点击一键填入，可自由修改数值）：</span>
+          <div class="hc-preset-grid" id="hb-preset-bar">
+            <button type="button" class="hc-preset-chip" data-hb-preset="water">💧 喝水 <small>2000ml / +250</small></button>
+            <button type="button" class="hc-preset-chip" data-hb-preset="walk">🚶 走路 <small>8000步 / +1000</small></button>
+            <button type="button" class="hc-preset-chip" data-hb-preset="breakfast">🥣 吃早饭 <small>1次 / +1</small></button>
+            <button type="button" class="hc-preset-chip" data-hb-preset="wake">🌅 早起 <small>1次 / +1</small></button>
+            <button type="button" class="hc-preset-chip" data-hb-preset="stretch">🧘 拉伸 <small>15分钟 / +5</small></button>
+          </div>
+        </div>
+
+        <label class="cfg-input-group"><span>习惯名称 *</span><input type="text" id="hb-in-name" required maxlength="32" placeholder="例如：喝水 / 走路 / 吃早饭 / 早起 / 拉伸..."></label>
+
+        <div class="cfg-grid-3">
+          <label class="cfg-input-group">
+            <span>每日达标值 *</span>
+            <input type="number" id="hb-in-target" required min="1" max="100000" step="any" value="2000">
+          </label>
+          <label class="cfg-input-group">
+            <span>每次点击增加 *</span>
+            <input type="number" id="hb-in-step" required min="1" max="100000" step="any" value="250">
+          </label>
+          <label class="cfg-input-group">
+            <span>计量单位</span>
+            <input type="text" id="hb-in-unit" maxlength="8" value="ml" placeholder="ml / 步 / 分钟 / 次">
+          </label>
+        </div>
+
+        <div class="cfg-grid-2">
+          <label class="cfg-input-group">
+            <span>图标 Emoji</span>
+            <input type="text" id="hb-in-icon" maxlength="4" value="💧" placeholder="💧">
+          </label>
+          <label class="cfg-input-group">
+            <span>主题色</span>
+            <select id="hb-in-color">
+              <option value="blue">湖蓝</option>
+              <option value="green">翠绿</option>
+              <option value="yellow">暖金</option>
+              <option value="purple">紫罗兰</option>
+              <option value="red">珊瑚红</option>
+            </select>
+          </label>
+        </div>
+        <div class="hc-emoji-bar" id="hb-emoji-bar" aria-label="常用习惯图标">
+          <button type="button" class="hc-emoji-btn" data-emoji="💧">💧</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="🚶">🚶</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="🥣">🥣</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="🌅">🌅</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="🧘">🧘</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="🏃">🏃</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="📖">📖</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="🌙">🌙</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="🎯">🎯</button>
+        </div>
+        <div class="cfg-inline-actions">
+          <button type="submit" class="btn-primary btn-sm" id="btn-hb-submit">保存到打卡清单</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-cancel-add-habit">取消</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add / Edit Countdown Modal (With Chinese Statutory Holidays Presets) -->
+  <dialog class="cockpit-dialog" id="add-countdown-dialog" aria-labelledby="add-cd-title">
+    <form class="dialog-shell" id="form-add-countdown">
+      <div class="dialog-header">
+        <div>
+          <span class="panel-badge badge-yellow mono">COUNTDOWN</span>
+          <h3 id="add-cd-title">新增重要倒数日</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-add-cd" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <input type="hidden" id="cd-in-id" value="">
+        <input type="hidden" id="cd-in-holkey" value="">
+
+        <div class="hc-preset-block">
+          <div class="hc-preset-head">
+            <span class="hc-preset-lbl">🇨🇳 国家法定节假日快捷填入：</span>
+            <button type="button" class="btn-blue-soft btn-xs" id="btn-cd-import-holidays">一键补齐全部 7 个法定假日</button>
+          </div>
+          <div class="hc-preset-grid" id="cd-holiday-bar">
+            <button type="button" class="hc-preset-chip" data-cd-hol="newyear">🎉 元旦</button>
+            <button type="button" class="hc-preset-chip" data-cd-hol="spring">🧧 春节</button>
+            <button type="button" class="hc-preset-chip" data-cd-hol="qingming">🌿 清明节</button>
+            <button type="button" class="hc-preset-chip" data-cd-hol="labor">🛠️ 劳动节</button>
+            <button type="button" class="hc-preset-chip" data-cd-hol="dragonboat">🫔 端午节</button>
+            <button type="button" class="hc-preset-chip" data-cd-hol="midautumn">🥮 中秋节</button>
+            <button type="button" class="hc-preset-chip" data-cd-hol="national">🇨🇳 国庆节</button>
+          </div>
+        </div>
+
+        <label class="cfg-input-group"><span>事件名称 *</span><input type="text" id="cd-in-title" required maxlength="32" placeholder="例如：发薪日 / 春节 / 生日 / 项目上线..."></label>
+        <div class="cfg-grid-2">
+          <label class="cfg-input-group"><span>目标日期 *</span><input type="date" id="cd-in-date" required></label>
+          <label class="cfg-input-group">
+            <span>重复周期</span>
+            <select id="cd-in-repeat">
+              <option value="none">单次目标日 / 纪念日</option>
+              <option value="monthly">每月重复（如发薪日/还款）</option>
+              <option value="yearly">每年重复（如生日/固定节日）</option>
+              <option value="holiday">国家法定节假日（按历表自动滚算）</option>
+            </select>
+          </label>
+        </div>
+        <div class="cfg-grid-2">
+          <label class="cfg-input-group"><span>图标 Emoji</span><input type="text" id="cd-in-icon" maxlength="4" value="🎉"></label>
+          <label class="cfg-input-group">
+            <span>卡片配色</span>
+            <select id="cd-in-color">
+              <option value="yellow">暖金</option>
+              <option value="red">珊瑚红</option>
+              <option value="blue">湖蓝</option>
+              <option value="green">翠绿</option>
+              <option value="purple">紫罗兰</option>
+            </select>
+          </label>
+        </div>
+        <div class="hc-emoji-bar" id="cd-emoji-bar" aria-label="常用倒数日图标">
+          <button type="button" class="hc-emoji-btn" data-emoji="💰">💰</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="🎉">🎉</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="🧧">🧧</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="✈️">✈️</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="🎂">🎂</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="📝">📝</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="🏆">🏆</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="❤️">❤️</button>
+          <button type="button" class="hc-emoji-btn" data-emoji="🇨🇳">🇨🇳</button>
+        </div>
+        <div class="cfg-inline-actions">
+          <button type="submit" class="btn-primary btn-sm" id="btn-cd-submit">保存到倒数日</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-cancel-add-cd">取消</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Quick Add / Edit Custom Income Entry Modal -->
+  <dialog class="cockpit-dialog" id="income-entry-dialog" aria-labelledby="inc-entry-title">
+    <form class="dialog-shell" id="form-income-entry">
+      <div class="dialog-header">
+        <div>
+          <span class="panel-badge badge-yellow mono">INCOME +</span>
+          <h3 id="inc-entry-title">添加自定义收入</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-inc-entry" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <input type="hidden" id="inc-e-id" value="">
+
+        <label class="cfg-input-group">
+          <span>收入金额（人民币 ¥）*</span>
+          <input type="number" id="inc-e-amount" class="inc-big-amount mono" required min="0.01" max="99999999" step="0.01" placeholder="输入自定义金额，如 188.50">
+        </label>
+
+        <div class="inc-quick-amts" id="inc-quick-amts">
+          <span>快捷金额：</span>
+          <button type="button" class="conv-preset-btn mono" data-inc-amt="50">+50</button>
+          <button type="button" class="conv-preset-btn mono" data-inc-amt="100">+100</button>
+          <button type="button" class="conv-preset-btn mono" data-inc-amt="200">+200</button>
+          <button type="button" class="conv-preset-btn mono" data-inc-amt="500">+500</button>
+          <button type="button" class="conv-preset-btn mono" data-inc-amt="1000">+1000</button>
+        </div>
+
+        <div class="hc-preset-block">
+          <span class="hc-preset-lbl">收入类别（点选快捷填入）：</span>
+          <div class="hc-preset-grid" id="inc-cat-bar">
+            <button type="button" class="hc-preset-chip" data-inc-cat="工资" data-inc-ico="💼">💼 工资</button>
+            <button type="button" class="hc-preset-chip" data-inc-cat="副业" data-inc-ico="✨">✨ 副业</button>
+            <button type="button" class="hc-preset-chip" data-inc-cat="奖金" data-inc-ico="🎁">🎁 奖金</button>
+            <button type="button" class="hc-preset-chip" data-inc-cat="理财" data-inc-ico="📈">📈 理财</button>
+            <button type="button" class="hc-preset-chip" data-inc-cat="红包" data-inc-ico="🧧">🧧 红包</button>
+            <button type="button" class="hc-preset-chip" data-inc-cat="其他" data-inc-ico="💵">💵 其他</button>
+          </div>
+        </div>
+
+        <div class="cfg-grid-2">
+          <label class="cfg-input-group"><span>收入名称 / 明细 *</span><input type="text" id="inc-e-title" required maxlength="40" placeholder="例如：副业接单 / 基金分红 / 日结报酬..."></label>
+          <label class="cfg-input-group"><span>入账日期 *</span><input type="date" id="inc-e-date" required></label>
+        </div>
+
+        <div class="cfg-grid-2">
+          <label class="cfg-input-group"><span>类别标签</span><input type="text" id="inc-e-cat" maxlength="12" value="副业" placeholder="工资 / 副业 / 奖金"></label>
+          <label class="cfg-input-group"><span>备注（可选）</span><input type="text" id="inc-e-note" maxlength="80" placeholder="补充说明..."></label>
+        </div>
+
+        <div class="cfg-inline-actions">
+          <button type="submit" class="btn-primary btn-sm" id="btn-inc-entry-submit">保存并计入日/月汇总</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-cancel-inc-entry">取消</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Income Breakdown Manager & Daily/Monthly Summary Modal -->
+  <dialog class="cockpit-dialog income-mgr-dialog" id="income-manager-dialog" aria-labelledby="inc-mgr-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <span class="panel-badge badge-yellow mono">INCOME HUB</span>
+          <h3 id="inc-mgr-title">每日收入明细与月度汇总</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-inc-mgr" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="dialog-body">
+        <!-- Daily & Monthly Summary Cards -->
+        <div class="inc-mgr-summary-grid">
+          <div class="inc-sum-card gold">
+            <span class="inc-sc-lbl">📅 今日收入汇总（每 2 秒实时更新）</span>
+            <strong class="inc-sc-val mono" id="inc-mgr-today">¥0.00</strong>
+            <span class="inc-sc-sub mono" id="inc-mgr-today-sub">固定实时 ¥0.00 · 自定义 ¥0.00</span>
+          </div>
+          <div class="inc-sum-card green">
+            <span class="inc-sc-lbl">🗓️ 本月收入汇总（<em id="inc-mgr-month-lbl">--</em>）</span>
+            <strong class="inc-sc-val mono" id="inc-mgr-month">¥0.00</strong>
+            <span class="inc-sc-sub mono" id="inc-mgr-month-sub">固定累计 ¥0.00 · 自定义 ¥0.00</span>
+          </div>
+        </div>
+
+        <!-- Section A: Fixed / Recurring Income Streams (Drives 2s Live Ticker & Start/End Work Popups) -->
+        <section class="cfg-section">
+          <div class="inc-sec-head">
+            <h4>💼 固定月薪 / 日薪与上班时间（每 2 秒精准计薪 + 到点弹窗提醒）</h4>
+            <div class="inc-entry-tools">
+              <button type="button" class="btn-ghost btn-xs" id="btn-test-work-start" title="预览上班时间弹窗">☀️ 试看上班</button>
+              <button type="button" class="btn-ghost btn-xs" id="btn-test-work-end" title="预览下班时间弹窗">🎉 试看下班</button>
+              <button type="button" class="btn-blue-soft btn-xs" id="btn-toggle-stream-form">+ 添加固定收入</button>
+            </div>
+          </div>
+
+          <form class="inc-stream-form hidden" id="form-income-stream">
+            <input type="hidden" id="inc-s-id" value="">
+            <div class="cfg-grid-3">
+              <label class="cfg-input-group"><span>项目名称 *</span><input type="text" id="inc-s-name" required maxlength="24" placeholder="如 基本月薪 / 日薪"></label>
+              <label class="cfg-input-group">
+                <span>计薪方式</span>
+                <select id="inc-s-mode">
+                  <option value="monthly">按月薪（元/月）</option>
+                  <option value="daily">按日薪（元/天）</option>
+                </select>
+              </label>
+              <label class="cfg-input-group"><span>金额（¥）*</span><input type="number" id="inc-s-amount" required min="1" max="99999999" step="0.01" placeholder="如 15000 或 200"></label>
+            </div>
+            <div class="cfg-grid-3">
+              <label class="cfg-input-group"><span>每月计薪天数</span><input type="number" id="inc-s-days" min="1" max="31" value="22" title="22=工作日，30=全月每天"></label>
+              <label class="cfg-input-group"><span>上班时间</span><input type="time" id="inc-s-start" value="09:00"></label>
+              <label class="cfg-input-group"><span>下班时间</span><input type="time" id="inc-s-end" value="17:00"></label>
+            </div>
+            <div class="inc-rate-preview mono" id="inc-stream-rate-preview">日薪 ¥0.00 · 每日 8h · 每分钟 ¥0.00 · 每2秒 +¥0.0000</div>
+            <label class="cfg-checkbox">
+              <input type="checkbox" id="inc-s-bell" checked>
+              <span>开启上班 / 下班准点弹窗提示与提示音</span>
+            </label>
+            <div class="cfg-inline-actions">
+              <button type="submit" class="btn-primary btn-xs" id="btn-inc-stream-submit">保存固定收入项</button>
+              <button type="button" class="btn-secondary btn-xs" id="btn-inc-s-8h">09:00–17:00 (8h)</button>
+              <button type="button" class="btn-secondary btn-xs" id="btn-inc-s-24h">全天 24 小时</button>
+              <button type="button" class="btn-ghost btn-xs" id="btn-cancel-stream-form">收起</button>
+            </div>
+          </form>
+
+          <ul class="inc-mgr-list" id="inc-stream-list"></ul>
+        </section>
+
+        <!-- Section B: Custom Income Entries Log -->
+        <section class="cfg-section">
+          <div class="inc-sec-head">
+            <h4>💵 自定义收入记录明细</h4>
+            <div class="inc-entry-tools">
+              <div class="cover-scope-pills" role="tablist" aria-label="收入筛选">
+                <button type="button" class="cover-scope-btn active" data-inc-filter="month">本月</button>
+                <button type="button" class="cover-scope-btn" data-inc-filter="today">今日</button>
+                <button type="button" class="cover-scope-btn" data-inc-filter="all">全部</button>
+              </div>
+              <button type="button" class="btn-primary btn-xs" id="btn-mgr-add-entry">+ 记一笔</button>
+            </div>
+          </div>
+          <ul class="inc-mgr-list" id="inc-entry-list"></ul>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Work Start / Clock-Out Interactive Popup Dialog -->
+  <dialog class="cockpit-dialog work-bell-dialog" id="work-bell-dialog" aria-labelledby="work-bell-title">
+    <div class="dialog-shell">
+      <div class="work-bell-banner" id="work-bell-banner">
+        <div class="rem-alert-head">
+          <span class="work-bell-ico" id="work-bell-ico" aria-hidden="true">☀️</span>
+          <span class="mono" id="work-bell-tag">WORK BELL · 上班提醒</span>
+        </div>
+        <span class="panel-badge mono" id="work-bell-time" style="background:rgba(255,255,255,0.24);color:#fff">09:00</span>
+      </div>
+      <div class="dialog-body">
+        <h3 class="rem-alert-title" id="work-bell-title">上班时间到了！元气开工</h3>
+        <p class="work-bell-desc" id="work-bell-desc">今日固定收入已开启每 2 秒实时计薪，祝你今天高效顺利！</p>
+        <div class="work-bell-stats mono" id="work-bell-stats"></div>
+        <div class="rem-alert-actions">
+          <button type="button" class="btn-primary btn-sm" id="btn-work-bell-ok">🚀 知道了</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-work-bell-add">💰 顺手记一笔收入</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="weather-backdrop hidden" id="weather-backdrop" aria-hidden="true"></div>
+  <div class="sync-dirty-bar hidden" id="sync-dirty-bar" role="status" aria-live="polite">
+    <span class="sync-dirty-dot" aria-hidden="true"></span>
+    <span class="sync-dirty-msg" id="sync-dirty-msg">检测到本地修改，尚未同步到云端</span>
+    <button type="button" class="btn-primary btn-xs" id="btn-dirty-sync-now">☁ 立即同步</button>
+    <button type="button" class="btn-ghost btn-xs" id="btn-dirty-sync-later" title="隐藏提示条，将等待 1 分钟自动合并或顶部手动同步">稍后</button>
+  </div>
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script defer src="js/almanac.js?v=20261130j"></script>
+  <script defer src="js/world.js?v=20261130j"></script>
+  <script defer src="js/news.js?v=20261130j"></script>
+  <script defer src="js/food.js?v=20261130j"></script>
+  <script defer src="js/rates.js?v=20261130j"></script>
+  <script defer src="js/weather.js?v=20261130j"></script>
+  <script defer src="js/storage.js?v=20261130j"></script>
+  <script defer src="js/sync.js?v=20261130j"></script>
+  <script defer src="js/reminder.js?v=20261130j"></script>
+  <script defer src="js/audio.js?v=20261130j"></script>
+  <script defer src="js/markdown.js?v=20261130j"></script>
+  <script defer src="js/app.js?v=20261130j"></script>
+</body>
+</html>

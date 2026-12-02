@@ -1,0 +1,20 @@
+{
+  "name": "AETHER HUB · 个人效率与世界简报",
+  "short_name": "AETHER",
+  "description": "融合番茄钟、今日待办、每日复盘、Markdown 导出、全球 3D/2D 重大事件地图、每日新闻与传统老黄历的个人效率工作台。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f7fc",
+  "theme_color": "#4285f4",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

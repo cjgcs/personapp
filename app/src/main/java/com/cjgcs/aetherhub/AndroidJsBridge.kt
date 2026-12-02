@@ -1,0 +1,85 @@
+package com.cjgcs.aetherhub
+
+import android.webkit.JavascriptInterface
+
+interface AndroidBridgeCallbacks {
+    fun onThemeChanged(theme: String)
+    fun onWebReady()
+    fun getNotificationPermission(): String
+    fun requestNotificationPermission()
+    fun showNotification(title: String, body: String, tag: String)
+    fun exportFile(filename: String, content: String, mimeType: String)
+    fun getBackendOrigin(): String
+    fun getDefaultBackendOrigin(): String
+    fun setBackendOrigin(origin: String): Boolean
+    fun resetBackendOrigin()
+    fun reloadApp()
+    fun getAppVersion(): String
+}
+
+class AndroidJsBridge(private val callbacks: AndroidBridgeCallbacks) {
+
+    @JavascriptInterface
+    fun onThemeChanged(theme: String?) {
+        callbacks.onThemeChanged(theme ?: "light")
+    }
+
+    @JavascriptInterface
+    fun onWebReady() {
+        callbacks.onWebReady()
+    }
+
+    @JavascriptInterface
+    fun getNotificationPermission(): String {
+        return callbacks.getNotificationPermission()
+    }
+
+    @JavascriptInterface
+    fun requestNotificationPermission() {
+        callbacks.requestNotificationPermission()
+    }
+
+    @JavascriptInterface
+    fun showNotification(title: String?, body: String?, tag: String?) {
+        callbacks.showNotification(title.orEmpty(), body.orEmpty(), tag.orEmpty())
+    }
+
+    @JavascriptInterface
+    fun exportFile(filename: String?, content: String?, mimeType: String?) {
+        callbacks.exportFile(
+            filename.orEmpty(),
+            content.orEmpty(),
+            mimeType ?: "text/plain"
+        )
+    }
+
+    @JavascriptInterface
+    fun getBackendOrigin(): String {
+        return callbacks.getBackendOrigin()
+    }
+
+    @JavascriptInterface
+    fun getDefaultBackendOrigin(): String {
+        return callbacks.getDefaultBackendOrigin()
+    }
+
+    @JavascriptInterface
+    fun setBackendOrigin(origin: String?): Boolean {
+        return callbacks.setBackendOrigin(origin.orEmpty())
+    }
+
+    @JavascriptInterface
+    fun resetBackendOrigin() {
+        callbacks.resetBackendOrigin()
+    }
+
+    @JavascriptInterface
+    fun reloadApp() {
+        callbacks.reloadApp()
+    }
+
+    @JavascriptInterface
+    fun getAppVersion(): String {
+        return callbacks.getAppVersion()
+    }
+}

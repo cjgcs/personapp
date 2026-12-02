@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#eef4ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#e8f0fe" stroke-width="28"/>
+  <!-- Google 4-Color Precision Arc Segments -->
+  <path d="M 256 88 A 168 168 0 0 1 424 256" fill="none" stroke="#4285F4" stroke-width="28" stroke-linecap="round"/>
+  <path d="M 424 256 A 168 168 0 0 1 256 424" fill="none" stroke="#34A853" stroke-width="28" stroke-linecap="round"/>
+  <path d="M 256 424 A 168 168 0 0 1 88 256" fill="none" stroke="#FBBC05" stroke-width="28" stroke-linecap="round"/>
+  <path d="M 88 256 A 168 168 0 0 1 256 88" fill="none" stroke="#EA4335" stroke-width="28" stroke-linecap="round"/>
+  <!-- Inner Hub Mark -->
+  <circle cx="256" cy="256" r="82" fill="#202124"/>
+  <circle cx="228" cy="228" r="16" fill="#4285F4"/>
+  <circle cx="284" cy="228" r="16" fill="#EA4335"/>
+  <circle cx="228" cy="284" r="16" fill="#FBBC05"/>
+  <circle cx="284" cy="284" r="16" fill="#34A853"/>
+</svg>

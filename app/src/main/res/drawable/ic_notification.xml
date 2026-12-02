@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Monochrome ring + 4 hub dots for Android status bar notification icon -->
+    <path
+        android:pathData="M 12,3 A 9,9 0 1,0 12,21 A 9,9 0 1,0 12,3 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.2" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M 9.3,9.3 m -1.4,0 a 1.4,1.4 0 1,0 2.8,0 a 1.4,1.4 0 1,0 -2.8,0" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M 14.7,9.3 m -1.4,0 a 1.4,1.4 0 1,0 2.8,0 a 1.4,1.4 0 1,0 -2.8,0" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M 9.3,14.7 m -1.4,0 a 1.4,1.4 0 1,0 2.8,0 a 1.4,1.4 0 1,0 -2.8,0" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M 14.7,14.7 m -1.4,0 a 1.4,1.4 0 1,0 2.8,0 a 1.4,1.4 0 1,0 -2.8,0" />
+</vector>

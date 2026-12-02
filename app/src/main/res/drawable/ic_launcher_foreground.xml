@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Converted from AETHER HUB assets/icon.svg (512x512 -> 108x108 adaptive safe zone) -->
+    <group
+        android:scaleX="0.1582"
+        android:scaleY="0.1582"
+        android:translateX="13.5"
+        android:translateY="13.5">
+
+        <!-- Base light ring -->
+        <path
+            android:pathData="M 88,256 A 168,168 0 1,0 424,256 A 168,168 0 1,0 88,256 Z"
+            android:strokeColor="#E8F0FE"
+            android:strokeWidth="28" />
+
+        <!-- 4-Color Precision Arc Segments -->
+        <path
+            android:pathData="M 256,88 A 168,168 0 0,1 424,256"
+            android:strokeColor="#4285F4"
+            android:strokeLineCap="round"
+            android:strokeWidth="28" />
+        <path
+            android:pathData="M 424,256 A 168,168 0 0,1 256,424"
+            android:strokeColor="#34A853"
+            android:strokeLineCap="round"
+            android:strokeWidth="28" />
+        <path
+            android:pathData="M 256,424 A 168,168 0 0,1 88,256"
+            android:strokeColor="#FBBC05"
+            android:strokeLineCap="round"
+            android:strokeWidth="28" />
+        <path
+            android:pathData="M 88,256 A 168,168 0 0,1 256,88"
+            android:strokeColor="#EA4335"
+            android:strokeLineCap="round"
+            android:strokeWidth="28" />
+
+        <!-- Inner Dark Hub Mark -->
+        <path
+            android:fillColor="#202124"
+            android:pathData="M 174,256 A 82,82 0 1,0 338,256 A 82,82 0 1,0 174,256 Z" />
+
+        <!-- 4 Inner Hub Dots -->
+        <path
+            android:fillColor="#4285F4"
+            android:pathData="M 212,228 A 16,16 0 1,0 244,228 A 16,16 0 1,0 212,228 Z" />
+        <path
+            android:fillColor="#EA4335"
+            android:pathData="M 268,228 A 16,16 0 1,0 300,228 A 16,16 0 1,0 268,228 Z" />
+        <path
+            android:fillColor="#FBBC05"
+            android:pathData="M 212,284 A 16,16 0 1,0 244,284 A 16,16 0 1,0 212,284 Z" />
+        <path
+            android:fillColor="#34A853"
+            android:pathData="M 268,284 A 16,16 0 1,0 300,284 A 16,16 0 1,0 268,284 Z" />
+    </group>
+</vector>

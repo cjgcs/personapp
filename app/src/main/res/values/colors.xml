@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="aether_bg_light">#F4F7FC</color>
+    <color name="aether_bg_dark">#0F141E</color>
+    <color name="aether_primary">#4285F4</color>
+</resources>
