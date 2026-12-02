@@ -1,15 +1,9 @@
 /* ==========================================================================
-   AETHER HUB Android Native Shell Bridge Styles
-   - Edge-to-edge safe area insets (status bar, display cutout, gesture bar)
-   - Touch ergonomics for Android WebView
+   CJA Android Native Shell Bridge Styles
+   - System bar, display cutout, and IME insets are enforced natively on the
+     Android root container so the topbar never overlaps punch-hole cameras.
+   - Touch ergonomics and Android client settings styles.
    ========================================================================== */
-
-:root {
-  --android-safe-top: 0px;
-  --android-safe-bottom: 0px;
-  --android-safe-left: 0px;
-  --android-safe-right: 0px;
-}
 
 * {
   -webkit-tap-highlight-color: transparent;
@@ -24,51 +18,9 @@ button,
   -webkit-user-select: none;
 }
 
-/* Top bar respects status bar and landscape display cutout */
-.topbar {
-  height: auto !important;
-  min-height: calc(52px + var(--android-safe-top, 0px));
-  padding-top: var(--android-safe-top, 0px) !important;
-  padding-left: max(10px, var(--android-safe-left, 0px)) !important;
-  padding-right: max(10px, var(--android-safe-right, 0px)) !important;
-}
-
-/* Fullscreen Focus HUD respects top and bottom system bars */
-.hud-overlay {
-  padding-top: max(18px, calc(12px + var(--android-safe-top, 0px))) !important;
-  padding-bottom: max(18px, calc(12px + var(--android-safe-bottom, 0px))) !important;
-  padding-left: max(16px, var(--android-safe-left, 0px)) !important;
-  padding-right: max(16px, var(--android-safe-right, 0px)) !important;
-}
-
-/* Mobile layout safe area adjustments */
-@media (max-width: 860px) {
-  .topbar {
-    min-height: calc(52px + var(--android-safe-top, 0px));
-    padding-left: max(8px, var(--android-safe-left, 0px)) !important;
-    padding-right: max(8px, var(--android-safe-right, 0px)) !important;
-  }
-
-  .mobile-bottom-nav {
-    padding-bottom: calc(6px + max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom, 0px))) !important;
-    padding-left: max(4px, var(--android-safe-left, 0px)) !important;
-    padding-right: max(4px, var(--android-safe-right, 0px)) !important;
-  }
-
-  .page-view {
-    padding-bottom: calc(78px + max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom, 0px))) !important;
-    padding-left: max(10px, var(--android-safe-left, 0px));
-    padding-right: max(10px, var(--android-safe-right, 0px));
-  }
-
-  .toast-stack {
-    bottom: calc(74px + max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom, 0px))) !important;
-  }
-}
-
 /* Dialogs stay comfortably inside screen bounds on mobile */
 dialog.cockpit-dialog {
-  max-height: calc(100dvh - var(--android-safe-top, 0px) - var(--android-safe-bottom, 0px) - 24px);
+  max-height: calc(100dvh - 24px);
 }
 
 .android-only-hidden {

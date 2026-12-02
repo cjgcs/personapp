@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -35,6 +36,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
+    private lateinit var rootContainer: FrameLayout
     private lateinit var webView: WebView
     private lateinit var appConfig: AppConfig
     private lateinit var webOtaManager: WebOtaManager
@@ -47,12 +49,6 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var isDarkTheme: Boolean = false
     private var lastBackPressedAt: Long = 0L
-
-    // Cached safe area insets in CSS pixels (dp) so they can be re-applied on page ready
-    private var safeTopDp: Int = 0
-    private var safeBottomDp: Int = 0
-    private var safeLeftDp: Int = 0
-    private var safeRightDp: Int = 0
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -124,7 +120,7 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
-        val root = FrameLayout(this).apply {
+        rootContainer = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -173,39 +169,31 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
             webOtaManager = webOtaManager,
             backendOriginProvider = { appConfig.backendOrigin },
             isDarkThemeProvider = { isDarkTheme },
-            onPageReady = { pushSafeInsetsToWeb() }
+            onPageReady = {}
         )
 
         webView.webViewClient = aetherWebViewClient
         webView.webChromeClient = createWebChromeClient()
         webView.addJavascriptInterface(AndroidJsBridge(this), "AetherAndroid")
 
-        root.addView(webView)
-        setContentView(root)
+        rootContainer.addView(webView)
+        setContentView(rootContainer)
 
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, insets ->
+            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val statusBarsSteady = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())
+            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val density = resources.displayMetrics.density.coerceAtLeast(1f)
 
-            safeTopDp = (bars.top / density).toInt()
-            safeBottomDp = (bars.bottom / density).toInt()
-            safeLeftDp = (bars.left / density).toInt()
-            safeRightDp = (bars.right / density).toInt()
+            val topInset = maxOf(sysBars.top, statusBarsSteady.top, cutout.top)
+            val bottomInset = maxOf(sysBars.bottom, cutout.bottom, ime.bottom)
+            val leftInset = maxOf(sysBars.left, cutout.left)
+            val rightInset = maxOf(sysBars.right, cutout.right)
 
-            // Resize bottom margin when soft keyboard opens so inputs stay visible
-            val lp = webView.layoutParams as FrameLayout.LayoutParams
-            val targetBottomMargin = if (ime.bottom > bars.bottom) ime.bottom else 0
-            if (lp.bottomMargin != targetBottomMargin) {
-                lp.bottomMargin = targetBottomMargin
-                webView.layoutParams = lp
-            }
-
-            pushSafeInsetsToWeb()
-            insets
+            view.setPadding(leftInset, topInset, rightInset, bottomInset)
+            WindowInsetsCompat.CONSUMED
         }
+        ViewCompat.requestApplyInsets(rootContainer)
     }
 
     private fun createWebChromeClient(): WebChromeClient {
@@ -299,20 +287,15 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
         isDarkTheme = dark
         val bgColor = if (dark) COLOR_BG_DARK else COLOR_BG_LIGHT
         window.decorView.setBackgroundColor(bgColor)
+        if (::rootContainer.isInitialized) {
+            rootContainer.setBackgroundColor(bgColor)
+        }
         if (::webView.isInitialized) {
             webView.setBackgroundColor(bgColor)
         }
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         controller.isAppearanceLightStatusBars = !dark
         controller.isAppearanceLightNavigationBars = !dark
-    }
-
-    private fun pushSafeInsetsToWeb() {
-        if (!::webView.isInitialized) return
-        val js = "window.__aetherSetSafeInsets && window.__aetherSetSafeInsets($safeTopDp, $safeBottomDp, $safeLeftDp, $safeRightDp);"
-        webView.post {
-            webView.evaluateJavascript(js, null)
-        }
     }
 
     private fun dispatchNotificationPermissionToWeb(state: String) {
@@ -338,7 +321,9 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
     override fun onWebReady() {
         runOnUiThread {
-            pushSafeInsetsToWeb()
+            if (::rootContainer.isInitialized) {
+                ViewCompat.requestApplyInsets(rootContainer)
+            }
         }
     }
 
@@ -536,10 +521,19 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::rootContainer.isInitialized) {
+            ViewCompat.requestApplyInsets(rootContainer)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         webView.onResume()
-        pushSafeInsetsToWeb()
+        if (::rootContainer.isInitialized) {
+            ViewCompat.requestApplyInsets(rootContainer)
+        }
     }
 
     override fun onPause() {
@@ -557,7 +551,7 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
     }
 
     companion object {
-        private val COLOR_BG_LIGHT = Color.parseColor("#F4F7FC")
-        private val COLOR_BG_DARK = Color.parseColor("#0F141E")
+        private val COLOR_BG_LIGHT = Color.parseColor("#FAFBFD")
+        private val COLOR_BG_DARK = Color.parseColor("#18191A")
     }
 }
