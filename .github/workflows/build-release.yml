@@ -1,33 +1,25 @@
-name: Build CJA iOS IPA
+name: Build & Release CJA (Android + iOS)
 
 on:
   push:
     branches: [ main ]
-    tags: [ 'v*', 'ios-v*' ]
-    paths:
-      - 'ios/**'
-      - 'app/src/main/assets/web/**'
-      - '.github/workflows/build-ipa.yml'
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
-    paths:
-      - 'ios/**'
-      - 'app/src/main/assets/web/**'
-      - '.github/workflows/build-ipa.yml'
   workflow_dispatch:
     inputs:
       sync_aether_hub:
-        description: '构建前自动从 cjgcs/aether-hub 拉取最新网页代码'
+        description: '构建前自动从 cjgcs/aether-hub 拉取最新网页代码（双端同步）'
         required: false
         default: true
         type: boolean
       version_name:
-        description: '自定义版本号（如 1.0.2，留空使用默认 1.0.1）'
+        description: '自定义版本号（如 1.0.3，留空自动使用 1.0.<run_number>）'
         required: false
         default: ''
         type: string
       publish_release:
-        description: '同时发布到 GitHub Releases（方便手机直接下载 .ipa）'
+        description: '合并发布 Android APK + iOS IPA 到同一个 GitHub Release'
         required: false
         default: true
         type: boolean
@@ -36,7 +28,77 @@ permissions:
   contents: write
 
 jobs:
-  build-ipa:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout personapp
+        uses: actions/checkout@v4
+
+      - name: Sync latest web assets from cjgcs/aether-hub
+        if: github.event_name == 'workflow_dispatch' && inputs.sync_aether_hub == true
+        run: ./scripts/sync-web.sh
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare Release Keystore (if configured in Secrets)
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Signed Release APK
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          KEYSTORE_FILE: release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --stacktrace
+          mkdir -p dist-android
+          cp app/build/outputs/apk/release/app-release.apk dist-android/CJA-android-release.apk
+
+      - name: Build Installable Debug APK
+        if: steps.signing.outputs.signed != 'true'
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+          mkdir -p dist-android
+          cp app/build/outputs/apk/debug/app-debug.apk dist-android/CJA-android-debug.apk
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CJA-Android-APK
+          path: dist-android/*.apk
+          if-no-files-found: error
+
+  build-ios:
+    name: Build iOS IPA
     runs-on: macos-latest
 
     steps:
@@ -63,10 +125,8 @@ jobs:
         run: |
           if [[ -n "$IOS_CERT_P12_BASE64" && -n "$IOS_CERT_PASSWORD" && -n "$IOS_PROVISIONING_PROFILE_BASE64" ]]; then
             echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "Detected Apple signing secrets; will build signed Ad-Hoc IPA."
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "No Apple signing secrets configured; will build universal unsigned IPA (compatible with TrollStore / AltStore / SideStore / Sideloadly / ESign)."
           fi
 
       - name: Build Universal Unsigned IPA
@@ -98,12 +158,12 @@ jobs:
           test -f "$APP_PATH/web/index.html"
           test -f "$APP_PATH/ios-bridge/bridge.js"
 
-          mkdir -p dist ios/build/ipa/Payload
+          mkdir -p dist-ios ios/build/ipa/Payload
           cp -R "$APP_PATH" ios/build/ipa/Payload/
-          (cd ios/build/ipa && zip -qry ../../../dist/CJA-unsigned.ipa Payload)
-          ls -lh dist/CJA-unsigned.ipa
+          (cd ios/build/ipa && zip -qry ../../../dist-ios/CJA-ios-unsigned.ipa Payload)
+          ls -lh dist-ios/CJA-ios-unsigned.ipa
 
-      - name: Build Signed Ad-Hoc IPA (when Apple Secrets configured)
+      - name: Build Signed Ad-Hoc IPA
         if: steps.signing.outputs.signed == 'true'
         env:
           IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
@@ -174,35 +234,67 @@ jobs:
             -exportPath ios/build/export \
             -exportOptionsPlist ios/build/ExportOptions.plist
 
-          mkdir -p dist
-          cp ios/build/export/*.ipa dist/CJA-signed.ipa
-          ls -lh dist/CJA-signed.ipa
+          mkdir -p dist-ios
+          cp ios/build/export/*.ipa dist-ios/CJA-ios-signed.ipa
+          ls -lh dist-ios/CJA-ios-signed.ipa
 
-      - name: Upload IPA Artifact
+      - name: Upload iOS IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: CJA-iOS-IPA
-          path: dist/*.ipa
+          path: dist-ios/*.ipa
           if-no-files-found: error
 
-      - name: Publish GitHub Release
-        if: >
-          github.event_name == 'push' && github.ref == 'refs/heads/main' ||
-          startsWith(github.ref, 'refs/tags/') ||
-          (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+  publish-release:
+    name: Publish Unified GitHub Release
+    needs: [ build-android, build-ios ]
+    runs-on: ubuntu-latest
+    if: >
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+
+    steps:
+      - name: Checkout personapp
+        uses: actions/checkout@v4
+
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: CJA-Android-APK
+          path: release-assets
+
+      - name: Download iOS IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: CJA-iOS-IPA
+          path: release-assets
+
+      - name: Create Unified GitHub Release (APK + IPA)
         env:
           GH_TOKEN: ${{ github.token }}
+          CUSTOM_VERSION: ${{ inputs.version_name }}
         run: |
+          ls -lh release-assets/
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
-          elif [[ -n "${{ inputs.version_name }}" ]]; then
-            TAG="ios-v${{ inputs.version_name }}"
+          elif [[ -n "$CUSTOM_VERSION" ]]; then
+            TAG="v${CUSTOM_VERSION}"
           else
-            TAG="ios-v1.0.${GITHUB_RUN_NUMBER}"
+            TAG="v1.0.${GITHUB_RUN_NUMBER}"
           fi
           SYNC_INFO="$(cat app/src/main/assets/web/.sync-info 2>/dev/null || echo 'bundled')"
-          gh release create "$TAG" dist/*.ipa \
-            --title "CJA iOS $TAG" \
-            --notes "自动构建的 CJA iOS 安装包（直接下载 .ipa，可通过巨魔 TrollStore / AltStore / SideStore / Sideloadly / 轻松签安装）。\n\n- 前端资源：\`$SYNC_INFO\`\n- 支持 iOS 15.0+（内置离线秒开 + 网页免重装 OTA 热更新）\n- 构建编号：#${GITHUB_RUN_NUMBER}" \
+          NOTES=$(cat <<EOF
+          CJA 双端统一发布包（Android APK + iOS IPA）：
+
+          - **Android**：下载 \`*.apk\` 直接安装（Android 8.0+，含挖孔屏原生避让与网页免重装 OTA 热更新）
+          - **iOS**：下载 \`*.ipa\` 通过巨魔 TrollStore / AltStore / SideStore / Sideloadly / 轻松签安装（iOS 15.0+，含灵动岛原生避让与网页免重装 OTA 热更新）
+          - **前端资源**：\`${SYNC_INFO}\`
+          - **构建编号**：#${GITHUB_RUN_NUMBER}
+          EOF
+          )
+          gh release create "$TAG" release-assets/* \
+            --title "CJA $TAG (Android + iOS)" \
+            --notes "$NOTES" \
             --latest || \
-          gh release upload "$TAG" dist/*.ipa --clobber
+          gh release upload "$TAG" release-assets/* --clobber
