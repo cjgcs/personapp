@@ -1,19 +1,17 @@
 import Foundation
 import Network
 
-/**
- * Lightweight loopback HTTP server (127.0.0.1) using Apple's Network framework.
- *
- * Why loopback HTTP on iOS?
- * 1. Keeps window.location.protocol === "http:" so upstream aether-hub cloud sync,
- *    weather, and rates modules stay natively enabled without modifying a single line.
- * 2. Serves static frontend assets from WebOtaManager (active OTA -> IPA built-in fallback)
- *    for instant 0ms offline launch.
- * 3. Transparently reverse-proxies /api/* to the configured Cloudflare backend origin
- *    via URLSession on the same origin (zero CORS issues!).
- * 4. Uses a deterministic preferred port (18472) so WKWebView localStorage persists
- *    across app restarts and OTA updates.
- */
+/// Lightweight loopback HTTP server (127.0.0.1) using Apple's Network framework.
+///
+/// Why loopback HTTP on iOS?
+/// 1. Keeps window.location.protocol === "http:" so upstream aether-hub cloud sync,
+///    weather, and rates modules stay natively enabled without modifying a single line.
+/// 2. Serves static frontend assets from WebOtaManager (active OTA -> IPA built-in fallback)
+///    for instant 0ms offline launch.
+/// 3. Transparently reverse-proxies /api/* to the configured Cloudflare backend origin
+///    via URLSession on the same origin (zero CORS issues!).
+/// 4. Uses a deterministic preferred port (18472) so WKWebView localStorage persists
+///    across app restarts and OTA updates.
 final class LocalHttpServer {
     static let preferredPort: UInt16 = 18472
     private static let maxRequestBytes = 10 * 1024 * 1024
