@@ -56,7 +56,7 @@ final class LocalHttpServer {
         return host == "127.0.0.1" || host == "localhost"
     }
 
-    func ensureRunning(completion: @escaping (URL) -> Void) {
+    func ensureRunning(completion: @escaping (URL?) -> Void) {
         stateLock.lock()
         if isRunning, listener != nil {
             let url = URL(string: "http://127.0.0.1:\(activePort)/")!
@@ -77,21 +77,29 @@ final class LocalHttpServer {
         stateLock.unlock()
     }
 
-    private func startListener(port: UInt16, allowFallback: Bool, completion: @escaping (URL) -> Void) {
+    private func startListener(port: UInt16, allowFallback: Bool, completion: @escaping (URL?) -> Void) {
         let params = NWParameters.tcp
         params.allowLocalEndpointReuse = true
         params.requiredLocalEndpoint = NWEndpoint.hostPort(
-            host: NWEndpoint.Host("127.0.0.1"),
-            port: NWEndpoint.Port(rawValue: port) ?? .any
+            host: .ipv4(.loopback),
+            port: port == 0 ? .any : (NWEndpoint.Port(rawValue: port) ?? .any)
         )
 
         do {
             let newListener = try NWListener(using: params)
+            let finishLock = NSLock()
             var completed = false
-            let finishOnce: (URL) -> Void = { url in
-                guard !completed else { return }
+            let finishOnce: (URL?) -> Void = { url in
+                finishLock.lock()
+                let alreadyDone = completed
                 completed = true
+                finishLock.unlock()
+                guard !alreadyDone else { return }
                 DispatchQueue.main.async { completion(url) }
+            }
+
+            queue.asyncAfter(deadline: .now() + 3.0) {
+                finishOnce(nil)
             }
 
             newListener.stateUpdateHandler = { [weak self] state in
@@ -104,7 +112,7 @@ final class LocalHttpServer {
                     self.activePort = boundPort
                     self.isRunning = true
                     self.stateLock.unlock()
-                    finishOnce(URL(string: "http://127.0.0.1:\(boundPort)/")!)
+                    finishOnce(URL(string: "http://127.0.0.1:\(boundPort)/"))
                 case .failed:
                     newListener.cancel()
                     self.stateLock.lock()
@@ -113,8 +121,10 @@ final class LocalHttpServer {
                         self.isRunning = false
                     }
                     self.stateLock.unlock()
-                    if allowFallback && !completed {
+                    if allowFallback {
                         self.startListener(port: 0, allowFallback: false, completion: finishOnce)
+                    } else {
+                        finishOnce(nil)
                     }
                 case .cancelled:
                     self.stateLock.lock()
@@ -137,7 +147,7 @@ final class LocalHttpServer {
             if allowFallback {
                 startListener(port: 0, allowFallback: false, completion: completion)
             } else {
-                DispatchQueue.main.async { completion(self.baseURL) }
+                DispatchQueue.main.async { completion(nil) }
             }
         }
     }

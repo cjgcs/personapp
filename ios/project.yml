@@ -9,8 +9,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "1.0.2"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "1.0.3"
+    CURRENT_PROJECT_VERSION: "4"
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     GENERATE_INFOPLIST_FILE: NO
     ENABLE_BITCODE: NO
@@ -20,8 +20,6 @@ targets:
     type: application
     platform: iOS
     deploymentTarget: "15.0"
-    info:
-      path: Resources/Info.plist
     sources:
       - path: CJA
       - path: Resources/Assets.xcassets
@@ -36,7 +34,9 @@ targets:
       base:
         PRODUCT_NAME: CJA
         PRODUCT_BUNDLE_IDENTIFIER: com.cjgcs.aetherhub
+        TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
         LD_RUNPATH_SEARCH_PATHS:
           - "$(inherited)"
           - "@executable_path/Frameworks"

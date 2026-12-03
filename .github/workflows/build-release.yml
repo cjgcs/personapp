@@ -157,6 +157,12 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/web/index.html"
           test -f "$APP_PATH/ios-bridge/bridge.js"
+          # Guard against XcodeGen/Xcode stripping critical Info.plist keys (causes black screen!)
+          /usr/libexec/PlistBuddy -c "Print :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneDelegateClassName" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsLocalNetworking" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :UILaunchStoryboardName" "$APP_PATH/Info.plist"
+          DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP_PATH/Info.plist")
+          test "$DISPLAY_NAME" = "CJA"
 
           mkdir -p dist-ios ios/build/ipa/Payload
           cp -R "$APP_PATH" ios/build/ipa/Payload/

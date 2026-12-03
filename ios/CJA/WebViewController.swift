@@ -32,6 +32,7 @@ final class WebViewController: UIViewController {
     private var webView: WKWebView!
     private var isDarkTheme: Bool = false
     private var hasScheduledStartupOta: Bool = false
+    private var loopbackRetryCount: Int = 0
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
         return isDarkTheme ? .lightContent : .darkContent
@@ -47,9 +48,10 @@ final class WebViewController: UIViewController {
         setupEdgeSwipeBackGesture()
         observeForegroundNotifications()
 
-        notificationManager.refreshPermissionState { [weak self] _ in
-            self?.startServerAndLoad()
+        notificationManager.refreshPermissionState { [weak self] state in
+            self?.dispatchNotificationPermissionToWeb(state)
         }
+        startServerAndLoad()
     }
 
     deinit {
@@ -122,10 +124,15 @@ final class WebViewController: UIViewController {
     }
 
     private func startServerAndLoad() {
-        localServer.ensureRunning { [weak self] baseUrl in
+        loopbackRetryCount = 0
+        localServer.ensureRunning { [weak self] maybeUrl in
             guard let self = self else { return }
-            let request = URLRequest(url: baseUrl, cachePolicy: .reloadIgnoringLocalCacheData)
-            self.webView.load(request)
+            if let baseUrl = maybeUrl {
+                let request = URLRequest(url: baseUrl, cachePolicy: .reloadIgnoringLocalCacheData)
+                self.webView.load(request)
+            } else if let remoteUrl = URL(string: "\(self.appConfig.backendOrigin)/") {
+                self.webView.load(URLRequest(url: remoteUrl))
+            }
 
             if !self.hasScheduledStartupOta {
                 self.hasScheduledStartupOta = true
@@ -137,10 +144,15 @@ final class WebViewController: UIViewController {
     }
 
     private func reloadApp() {
-        localServer.ensureRunning { [weak self] baseUrl in
+        loopbackRetryCount = 0
+        localServer.ensureRunning { [weak self] maybeUrl in
             guard let self = self else { return }
-            let request = URLRequest(url: baseUrl, cachePolicy: .reloadIgnoringLocalCacheData)
-            self.webView.load(request)
+            if let baseUrl = maybeUrl {
+                let request = URLRequest(url: baseUrl, cachePolicy: .reloadIgnoringLocalCacheData)
+                self.webView.load(request)
+            } else if let remoteUrl = URL(string: "\(self.appConfig.backendOrigin)/") {
+                self.webView.load(URLRequest(url: remoteUrl))
+            }
         }
     }
 
@@ -395,6 +407,42 @@ extension WebViewController: WKNavigationDelegate {
         }
 
         decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        recoverFromNavigationError(error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        recoverFromNavigationError(error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        reloadApp()
+    }
+
+    private func recoverFromNavigationError(_ error: Error) {
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
+            return
+        }
+        if loopbackRetryCount < 2 {
+            loopbackRetryCount += 1
+            localServer.stop()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                guard let self = self else { return }
+                self.localServer.ensureRunning { maybeUrl in
+                    if let baseUrl = maybeUrl {
+                        self.webView.load(URLRequest(url: baseUrl, cachePolicy: .reloadIgnoringLocalCacheData))
+                    } else if let remoteUrl = URL(string: "\(self.appConfig.backendOrigin)/") {
+                        self.webView.load(URLRequest(url: remoteUrl))
+                    }
+                }
+            }
+        } else if let remoteUrl = URL(string: "\(appConfig.backendOrigin)/"),
+                  webView.url?.host != remoteUrl.host {
+            webView.load(URLRequest(url: remoteUrl))
+        }
     }
 }
 
