@@ -281,7 +281,7 @@ jobs:
           elif [[ -n "$CUSTOM_VERSION" ]]; then
             TAG="v${CUSTOM_VERSION}"
           else
-            TAG="v1.0.${GITHUB_RUN_NUMBER}"
+            TAG="v1.1.${GITHUB_RUN_NUMBER}"
           fi
           SYNC_INFO="$(cat app/src/main/assets/web/.sync-info 2>/dev/null || echo 'bundled')"
           NOTES=$(cat <<EOF
@@ -293,8 +293,12 @@ jobs:
           - **构建编号**：#${GITHUB_RUN_NUMBER}
           EOF
           )
-          gh release create "$TAG" release-assets/* \
-            --title "CJA $TAG (Android + iOS)" \
-            --notes "$NOTES" \
-            --latest || \
-          gh release upload "$TAG" release-assets/* --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --title "CJA $TAG (Android + iOS)" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "CJA $TAG (Android + iOS)" \
+              --notes "$NOTES" \
+              --latest
+          fi
