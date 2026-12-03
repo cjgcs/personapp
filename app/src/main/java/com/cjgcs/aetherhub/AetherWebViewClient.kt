@@ -134,8 +134,9 @@ class AetherWebViewClient(
             val stream = webOtaManager.openActiveFile("index.html")
                 ?: assetManager.open("web/index.html")
             val rawHtml = stream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
-            val injection = "\n  <link rel=\"stylesheet\" href=\"/__android__/bridge.css\">\n" +
-                "  <script src=\"/__android__/bridge.js\"></script>\n"
+            val v = BuildConfig.VERSION_CODE
+            val injection = "\n  <link rel=\"stylesheet\" href=\"/__android__/bridge.css?v=$v\">\n" +
+                "  <script src=\"/__android__/bridge.js?v=$v\"></script>\n"
             val injected = if (rawHtml.contains("</head>", ignoreCase = true)) {
                 rawHtml.replaceFirst(Regex("</head>", RegexOption.IGNORE_CASE), "$injection</head>")
             } else {
@@ -156,7 +157,7 @@ class AetherWebViewClient(
                 encoding,
                 200,
                 "OK",
-                mapOf("Cache-Control" to "no-cache"),
+                mapOf("Cache-Control" to "no-store, no-cache, must-revalidate"),
                 otaStream
             )
         }
@@ -172,7 +173,7 @@ class AetherWebViewClient(
                 encoding,
                 200,
                 "OK",
-                mapOf("Cache-Control" to "no-cache"),
+                mapOf("Cache-Control" to "no-store, no-cache, must-revalidate"),
                 stream
             )
         } catch (_: IOException) {

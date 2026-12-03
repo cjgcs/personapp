@@ -226,7 +226,7 @@
       '  <span id="ios-ota-msg"></span>' +
       '</div>';
 
-    settingsBody.appendChild(sec);
+    settingsBody.insertBefore(sec, settingsBody.firstChild);
 
     var originInput = document.getElementById('ios-backend-input');
     if (originInput) originInput.value = currentOrigin;
@@ -301,9 +301,22 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
+  function bootIOSBridge() {
     syncThemeToIOS();
     injectIOSSettingsSection();
+    var openSettingsBtn = document.getElementById('btn-open-settings');
+    if (openSettingsBtn && !openSettingsBtn.__cjaBound) {
+      openSettingsBtn.__cjaBound = true;
+      openSettingsBtn.addEventListener('click', function () {
+        injectIOSSettingsSection();
+      });
+    }
     post({ action: 'webReady' });
-  });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootIOSBridge);
+  } else {
+    bootIOSBridge();
+  }
 })();

@@ -3,9 +3,21 @@ name: Build CJA Android APK
 on:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
+    tags: [ 'v*', 'android-v*' ]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - '.github/workflows/build-apk.yml'
   pull_request:
     branches: [ main ]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
     inputs:
       sync_aether_hub:
@@ -14,7 +26,7 @@ on:
         default: true
         type: boolean
       version_name:
-        description: '自定义版本号（如 1.0.1，留空使用默认 1.0.0）'
+        description: '自定义版本号（如 1.0.2，留空使用默认 1.0.2）'
         required: false
         default: ''
         type: string
@@ -100,21 +112,22 @@ jobs:
 
       - name: Publish GitHub Release
         if: >
-          startsWith(github.ref, 'refs/tags/v') ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          startsWith(github.ref, 'refs/tags/') ||
           (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
           elif [[ -n "${{ inputs.version_name }}" ]]; then
-            TAG="v${{ inputs.version_name }}"
+            TAG="android-v${{ inputs.version_name }}"
           else
-            TAG="v1.0.${GITHUB_RUN_NUMBER}"
+            TAG="android-v1.0.${GITHUB_RUN_NUMBER}"
           fi
           SYNC_INFO="$(cat app/src/main/assets/web/.sync-info 2>/dev/null || echo 'bundled')"
           gh release create "$TAG" dist/*.apk \
             --title "CJA Android $TAG" \
-            --notes "自动构建的 CJA 安卓安装包（可直接下载 .apk 到手机安装）。\n\n- 前端资源：\`$SYNC_INFO\`\n- 构建编号：#${GITHUB_RUN_NUMBER}" \
+            --notes "自动构建的 CJA 安卓安装包（可直接下载 .apk 到手机安装，含挖孔屏原生避让与网页免重装 OTA 热更新）。\n\n- 前端资源：\`$SYNC_INFO\`\n- 构建编号：#${GITHUB_RUN_NUMBER}" \
             --latest || \
           gh release upload "$TAG" dist/*.apk --clobber

@@ -245,7 +245,7 @@
       '  <span id="android-ota-msg"></span>' +
       '</div>';
 
-    settingsBody.appendChild(sec);
+    settingsBody.insertBefore(sec, settingsBody.firstChild);
 
     var originInput = document.getElementById('android-backend-input');
     if (originInput) originInput.value = currentOrigin;
@@ -326,9 +326,22 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
+  function bootAndroidBridge() {
     syncThemeToAndroid();
     injectAndroidSettingsSection();
+    var openSettingsBtn = document.getElementById('btn-open-settings');
+    if (openSettingsBtn && !openSettingsBtn.__cjaBound) {
+      openSettingsBtn.__cjaBound = true;
+      openSettingsBtn.addEventListener('click', function () {
+        injectAndroidSettingsSection();
+      });
+    }
     try { nativeBridge.onWebReady(); } catch (e) {}
-  });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootAndroidBridge);
+  } else {
+    bootAndroidBridge();
+  }
 })();
