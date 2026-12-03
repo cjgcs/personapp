@@ -1,0 +1,208 @@
+name: Build CJA iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*', 'ios-v*' ]
+    paths:
+      - 'ios/**'
+      - 'app/src/main/assets/web/**'
+      - '.github/workflows/build-ipa.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'ios/**'
+      - 'app/src/main/assets/web/**'
+      - '.github/workflows/build-ipa.yml'
+  workflow_dispatch:
+    inputs:
+      sync_aether_hub:
+        description: '构建前自动从 cjgcs/aether-hub 拉取最新网页代码'
+        required: false
+        default: true
+        type: boolean
+      version_name:
+        description: '自定义版本号（如 1.0.2，留空使用默认 1.0.1）'
+        required: false
+        default: ''
+        type: string
+      publish_release:
+        description: '同时发布到 GitHub Releases（方便手机直接下载 .ipa）'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout personapp
+        uses: actions/checkout@v4
+
+      - name: Sync latest web assets from cjgcs/aether-hub
+        if: github.event_name == 'workflow_dispatch' && inputs.sync_aether_hub == true
+        run: ./scripts/sync-web.sh
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Detect Optional Apple Signing Secrets
+        id: signing
+        env:
+          IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          if [[ -n "$IOS_CERT_P12_BASE64" && -n "$IOS_CERT_PASSWORD" && -n "$IOS_PROVISIONING_PROFILE_BASE64" ]]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Detected Apple signing secrets; will build signed Ad-Hoc IPA."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No Apple signing secrets configured; will build universal unsigned IPA (compatible with TrollStore / AltStore / SideStore / Sideloadly / ESign)."
+          fi
+
+      - name: Build Universal Unsigned IPA
+        if: steps.signing.outputs.signed != 'true'
+        env:
+          CUSTOM_VERSION: ${{ inputs.version_name }}
+        run: |
+          VERSION_ARG=""
+          if [[ -n "$CUSTOM_VERSION" ]]; then
+            VERSION_ARG="MARKETING_VERSION=$CUSTOM_VERSION"
+          fi
+
+          xcodebuild \
+            -project ios/CJA.xcodeproj \
+            -scheme CJA \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/build/DerivedData \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            $VERSION_ARG \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+          APP_PATH="ios/build/DerivedData/Build/Products/Release-iphoneos/CJA.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/web/index.html"
+          test -f "$APP_PATH/ios-bridge/bridge.js"
+
+          mkdir -p dist ios/build/ipa/Payload
+          cp -R "$APP_PATH" ios/build/ipa/Payload/
+          (cd ios/build/ipa && zip -qry ../../../dist/CJA-unsigned.ipa Payload)
+          ls -lh dist/CJA-unsigned.ipa
+
+      - name: Build Signed Ad-Hoc IPA (when Apple Secrets configured)
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          CUSTOM_VERSION: ${{ inputs.version_name }}
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          KEYCHAIN_PASS="temp-ci-keychain-pass"
+          CERT_PATH="$RUNNER_TEMP/cert.p12"
+          PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
+
+          echo "$IOS_CERT_P12_BASE64" | base64 --decode > "$CERT_PATH"
+          echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$IOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< $(security cms -D -i "$PROFILE_PATH"))
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' /dev/stdin <<< $(security cms -D -i "$PROFILE_PATH"))
+          TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' /dev/stdin <<< $(security cms -D -i "$PROFILE_PATH"))
+          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+
+          VERSION_ARG=""
+          if [[ -n "$CUSTOM_VERSION" ]]; then
+            VERSION_ARG="MARKETING_VERSION=$CUSTOM_VERSION"
+          fi
+
+          xcodebuild archive \
+            -project ios/CJA.xcodeproj \
+            -scheme CJA \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath ios/build/CJA.xcarchive \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            $VERSION_ARG \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME"
+
+          cat > ios/build/ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>ad-hoc</string>
+            <key>teamID</key>
+            <string>${TEAM_ID}</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>com.cjgcs.aetherhub</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+
+          xcodebuild -exportArchive \
+            -archivePath ios/build/CJA.xcarchive \
+            -exportPath ios/build/export \
+            -exportOptionsPlist ios/build/ExportOptions.plist
+
+          mkdir -p dist
+          cp ios/build/export/*.ipa dist/CJA-signed.ipa
+          ls -lh dist/CJA-signed.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CJA-iOS-IPA
+          path: dist/*.ipa
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: >
+          github.event_name == 'push' && github.ref == 'refs/heads/main' ||
+          startsWith(github.ref, 'refs/tags/') ||
+          (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          elif [[ -n "${{ inputs.version_name }}" ]]; then
+            TAG="ios-v${{ inputs.version_name }}"
+          else
+            TAG="ios-v1.0.${GITHUB_RUN_NUMBER}"
+          fi
+          SYNC_INFO="$(cat app/src/main/assets/web/.sync-info 2>/dev/null || echo 'bundled')"
+          gh release create "$TAG" dist/*.ipa \
+            --title "CJA iOS $TAG" \
+            --notes "自动构建的 CJA iOS 安装包（直接下载 .ipa，可通过巨魔 TrollStore / AltStore / SideStore / Sideloadly / 轻松签安装）。\n\n- 前端资源：\`$SYNC_INFO\`\n- 支持 iOS 15.0+（内置离线秒开 + 网页免重装 OTA 热更新）\n- 构建编号：#${GITHUB_RUN_NUMBER}" \
+            --latest || \
+          gh release upload "$TAG" dist/*.ipa --clobber

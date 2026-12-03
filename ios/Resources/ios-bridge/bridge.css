@@ -1,0 +1,58 @@
+/* ==========================================================================
+   CJA iOS Native Shell Bridge Styles
+   - Dynamic Island, Notch, and Home Indicator safe areas are enforced natively
+     via UIKit safeAreaLayoutGuide constraints so .topbar never overlaps.
+   - Touch ergonomics and iOS client settings styles.
+   ========================================================================== */
+
+* {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+button,
+.nav-tab,
+.mob-tab,
+.icon-btn,
+.brand {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Dialogs stay comfortably inside iOS safe viewport */
+dialog.cockpit-dialog {
+  max-height: calc(100dvh - 24px);
+}
+
+.ios-only-hidden {
+  display: none !important;
+}
+
+.ios-backend-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.ios-version-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--g-blue-soft, rgba(66, 133, 244, 0.12));
+  color: var(--g-blue-text, #1a73e8);
+  font-weight: 600;
+  font-size: 11px;
+}

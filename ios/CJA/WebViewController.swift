@@ -1,0 +1,456 @@
+import SafariServices
+import UIKit
+import WebKit
+
+private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
+    private weak var delegate: WKScriptMessageHandler?
+
+    init(delegate: WKScriptMessageHandler) {
+        self.delegate = delegate
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        delegate?.userContentController(userContentController, didReceive: message)
+    }
+}
+
+final class WebViewController: UIViewController {
+    private static let bgLight = UIColor(red: 0xFA / 255.0, green: 0xFB / 255.0, blue: 0xFD / 255.0, alpha: 1.0)
+    private static let bgDark = UIColor(red: 0x18 / 255.0, green: 0x19 / 255.0, blue: 0x1A / 255.0, alpha: 1.0)
+
+    private let appConfig = AppConfig()
+    private let notificationManager = NotificationManager()
+    private lazy var webOtaManager = WebOtaManager(appConfig: appConfig)
+    private lazy var localServer = LocalHttpServer(
+        appConfig: appConfig,
+        webOtaManager: webOtaManager,
+        notificationManager: notificationManager
+    )
+
+    private let otaQueue = DispatchQueue(label: "com.cjgcs.cja.webota", qos: .utility)
+
+    private var webView: WKWebView!
+    private var isDarkTheme: Bool = false
+    private var hasScheduledStartupOta: Bool = false
+
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        return isDarkTheme ? .lightContent : .darkContent
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+
+        isDarkTheme = traitCollection.userInterfaceStyle == .dark
+        applyThemeAppearance(dark: isDarkTheme)
+
+        setupWebView()
+        setupEdgeSwipeBackGesture()
+        observeForegroundNotifications()
+
+        notificationManager.refreshPermissionState { [weak self] _ in
+            self?.startServerAndLoad()
+        }
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+        localServer.stop()
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "cja")
+    }
+
+    private func setupWebView() {
+        let contentController = WKUserContentController()
+        contentController.add(WeakScriptMessageHandler(delegate: self), name: "cja")
+
+        let config = WKWebViewConfiguration()
+        config.userContentController = contentController
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.websiteDataStore = .default()
+
+        let wv = WKWebView(frame: .zero, configuration: config)
+        wv.translatesAutoresizingMaskIntoConstraints = false
+        wv.navigationDelegate = self
+        wv.uiDelegate = self
+        wv.isOpaque = false
+        wv.backgroundColor = isDarkTheme ? Self.bgDark : Self.bgLight
+        wv.scrollView.backgroundColor = isDarkTheme ? Self.bgDark : Self.bgLight
+        wv.scrollView.bounces = false
+        wv.scrollView.contentInsetAdjustmentBehavior = .never
+        wv.allowsBackForwardNavigationGestures = false
+
+        view.addSubview(wv)
+        // Pin WKWebView strictly inside safeAreaLayoutGuide so Dynamic Island, Notch,
+        // Home Indicator, and landscape camera cutouts never overlap the dashboard UI.
+        NSLayoutConstraint.activate([
+            wv.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            wv.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            wv.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            wv.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor)
+        ])
+
+        self.webView = wv
+    }
+
+    private func setupEdgeSwipeBackGesture() {
+        let edgePan = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(handleLeftEdgeSwipe(_:)))
+        edgePan.edges = .left
+        view.addGestureRecognizer(edgePan)
+    }
+
+    @objc private func handleLeftEdgeSwipe(_ gesture: UIScreenEdgePanGestureRecognizer) {
+        guard gesture.state == .ended else { return }
+        let translation = gesture.translation(in: view)
+        guard translation.x > 48 else { return }
+        webView.evaluateJavaScript("(function(){ return window.__aetherHandleBack ? window.__aetherHandleBack() : 'none'; })()", completionHandler: nil)
+    }
+
+    private func observeForegroundNotifications() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleWillEnterForeground),
+            name: UIApplication.willEnterForegroundNotification,
+            object: nil
+        )
+    }
+
+    @objc private func handleWillEnterForeground() {
+        localServer.ensureRunning { _ in }
+        notificationManager.refreshPermissionState { [weak self] state in
+            self?.dispatchNotificationPermissionToWeb(state)
+        }
+    }
+
+    private func startServerAndLoad() {
+        localServer.ensureRunning { [weak self] baseUrl in
+            guard let self = self else { return }
+            let request = URLRequest(url: baseUrl, cachePolicy: .reloadIgnoringLocalCacheData)
+            self.webView.load(request)
+
+            if !self.hasScheduledStartupOta {
+                self.hasScheduledStartupOta = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+                    self?.runWebOtaCheck(silent: true)
+                }
+            }
+        }
+    }
+
+    private func reloadApp() {
+        localServer.ensureRunning { [weak self] baseUrl in
+            guard let self = self else { return }
+            let request = URLRequest(url: baseUrl, cachePolicy: .reloadIgnoringLocalCacheData)
+            self.webView.load(request)
+        }
+    }
+
+    private func applyThemeAppearance(dark: Bool) {
+        isDarkTheme = dark
+        let bg = dark ? Self.bgDark : Self.bgLight
+        view.backgroundColor = bg
+        webView?.backgroundColor = bg
+        webView?.scrollView.backgroundColor = bg
+        overrideUserInterfaceStyle = dark ? .dark : .light
+        setNeedsStatusBarAppearanceUpdate()
+    }
+
+    // MARK: - External Links & Export
+
+    private func openExternalURL(_ url: URL) {
+        guard let scheme = url.scheme?.lowercased() else { return }
+        if scheme == "http" || scheme == "https" {
+            let safari = SFSafariViewController(url: url)
+            safari.preferredBarTintColor = isDarkTheme ? Self.bgDark : Self.bgLight
+            safari.preferredControlTintColor = UIColor(red: 0x42 / 255.0, green: 0x85 / 255.0, blue: 0xF4 / 255.0, alpha: 1.0)
+            present(safari, animated: true)
+        } else {
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        }
+    }
+
+    private func exportFile(filename: String, content: String) {
+        let safeName = sanitizeFilename(filename)
+        let exportDir = FileManager.default.temporaryDirectory.appendingPathComponent("exports", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: exportDir, withIntermediateDirectories: true)
+            let fileURL = exportDir.appendingPathComponent(safeName)
+            try Data(content.utf8).write(to: fileURL, options: .atomic)
+
+            let activityVC = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+            if let popover = activityVC.popoverPresentationController {
+                popover.sourceView = view
+                popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+                popover.permittedArrowDirections = []
+            }
+            present(activityVC, animated: true)
+        } catch {
+            showSimpleAlert(title: "导出失败", message: error.localizedDescription)
+        }
+    }
+
+    private func sanitizeFilename(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = trimmed.isEmpty ? "cja-export.txt" : trimmed
+        let invalid = CharacterSet(charactersIn: "\\/:*?\"<>|\r\n")
+        return base.components(separatedBy: invalid).joined(separator: "_")
+    }
+
+    // MARK: - Web Bundle OTA
+
+    private func runWebOtaCheck(silent: Bool) {
+        if !silent {
+            dispatchOtaStatusToWeb(state: "checking", message: "正在检查服务器最新版本...")
+        }
+        let origin = appConfig.backendOrigin
+        otaQueue.async { [weak self] in
+            guard let self = self else { return }
+            let result = self.webOtaManager.checkForUpdate(backendOrigin: origin, forceDeepCheck: !silent)
+            DispatchQueue.main.async {
+                switch result {
+                case .updated(let versionTag, let fileCount):
+                    self.dispatchOtaStatusToWeb(
+                        state: "updated",
+                        message: "已下载新版（\(versionTag)），共 \(fileCount) 个文件"
+                    )
+                    self.showOtaApplyAlert(versionTag: versionTag)
+                case .upToDate:
+                    if !silent {
+                        self.dispatchOtaStatusToWeb(state: "idle", message: "当前已是最新版本")
+                        self.showSimpleAlert(title: "检查完成", message: "当前网页已是最新版本。")
+                    }
+                case .busy:
+                    if !silent {
+                        self.dispatchOtaStatusToWeb(state: "checking", message: "正在检查更新中，请稍候...")
+                    }
+                case .failed(let reason):
+                    if !silent {
+                        self.dispatchOtaStatusToWeb(state: "error", message: "检查失败：\(reason)")
+                        self.showSimpleAlert(title: "热更检查失败", message: reason)
+                    }
+                }
+            }
+        }
+    }
+
+    private func showOtaApplyAlert(versionTag: String) {
+        guard presentedViewController == nil else { return }
+        let alert = UIAlertController(
+            title: "发现新版看板界面",
+            message: "已完成网页资源热更新（\(versionTag)），是否立即刷新生效？\n（本地待办与设置数据不会丢失）",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "下次生效", style: .cancel))
+        alert.addAction(UIAlertAction(title: "立即刷新", style: .default) { [weak self] _ in
+            self?.reloadApp()
+        })
+        present(alert, animated: true)
+    }
+
+    private func dispatchOtaStatusToWeb(state: String, message: String) {
+        let status = webOtaManager.getStatus()
+        let badgeText: String
+        if status.isOtaActive {
+            badgeText = status.updatedAtText.isEmpty
+                ? "热更版 \(status.versionTag)"
+                : "热更版 \(status.versionTag) · \(status.updatedAtText)"
+        } else {
+            badgeText = "内置版 \(status.versionTag)"
+        }
+
+        let stateJs = jsonQuoted(state)
+        let msgJs = jsonQuoted(message)
+        let badgeJs = jsonQuoted(badgeText)
+        let js = "window.__aetherOnOtaStatus && window.__aetherOnOtaStatus(\(stateJs), \(msgJs), \(badgeJs), \(status.isOtaActive ? "true" : "false"));"
+        webView?.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    private func dispatchNotificationPermissionToWeb(_ state: String) {
+        let safeState = (state == "granted" || state == "denied") ? state : "default"
+        let js = "window.__aetherOnNotifyPermission && window.__aetherOnNotifyPermission('\(safeState)');"
+        webView?.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    private func showSimpleAlert(title: String, message: String) {
+        guard presentedViewController == nil else { return }
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "确定", style: .default))
+        present(alert, animated: true)
+    }
+
+    private func jsonQuoted(_ value: String) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: [value]),
+              let arrStr = String(data: data, encoding: .utf8),
+              arrStr.count >= 2 else {
+            return "\"\""
+        }
+        return String(arrStr.dropFirst().dropLast())
+    }
+}
+
+// MARK: - WKScriptMessageHandler
+
+extension WebViewController: WKScriptMessageHandler {
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "cja",
+              let body = message.body as? [String: Any],
+              let action = body["action"] as? String else {
+            return
+        }
+
+        switch action {
+        case "themeChanged":
+            let theme = (body["theme"] as? String) ?? "light"
+            applyThemeAppearance(dark: theme.lowercased() == "dark")
+
+        case "requestNotificationPermission":
+            notificationManager.requestPermission { [weak self] state in
+                self?.dispatchNotificationPermissionToWeb(state)
+                if state == "denied" {
+                    self?.promptOpenNotificationSettings()
+                }
+            }
+
+        case "showNotification":
+            let title = (body["title"] as? String) ?? "CJA"
+            let content = (body["body"] as? String) ?? ""
+            let tag = (body["tag"] as? String) ?? ""
+            notificationManager.showNotification(title: title, body: content, tag: tag)
+
+        case "exportFile":
+            let filename = (body["filename"] as? String) ?? "cja-export.txt"
+            let content = (body["content"] as? String) ?? ""
+            exportFile(filename: filename, content: content)
+
+        case "setBackendOrigin":
+            let origin = (body["origin"] as? String) ?? ""
+            if appConfig.tryUpdateBackendOrigin(origin) {
+                reloadApp()
+            } else {
+                showSimpleAlert(title: "域名格式无效", message: "请输入合法的 http:// 或 https:// 域名地址。")
+            }
+
+        case "resetBackendOrigin":
+            appConfig.resetBackendOrigin()
+            reloadApp()
+
+        case "reloadApp":
+            reloadApp()
+
+        case "checkWebOtaUpdate":
+            runWebOtaCheck(silent: false)
+
+        case "rollbackWebOta":
+            webOtaManager.rollbackToBuiltIn()
+            reloadApp()
+
+        case "webReady":
+            notificationManager.refreshPermissionState { [weak self] state in
+                self?.dispatchNotificationPermissionToWeb(state)
+            }
+
+        default:
+            break
+        }
+    }
+
+    private func promptOpenNotificationSettings() {
+        guard presentedViewController == nil else { return }
+        let alert = UIAlertController(
+            title: "未开启系统通知权限",
+            message: "请在 iPhone「设置 → CJA → 通知」中开启允许通知，以便接收待办与番茄钟提醒。",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+        alert.addAction(UIAlertAction(title: "前往设置", style: .default) { _ in
+            if let settingsUrl = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(settingsUrl, options: [:], completionHandler: nil)
+            }
+        })
+        present(alert, animated: true)
+    }
+}
+
+// MARK: - WKNavigationDelegate
+
+extension WebViewController: WKNavigationDelegate {
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        guard let url = navigationAction.request.url else {
+            decisionHandler(.allow)
+            return
+        }
+
+        if localServer.isLoopbackURL(url) || url.scheme == "about" || url.scheme == "blob" {
+            decisionHandler(.allow)
+            return
+        }
+
+        if navigationAction.navigationType == .linkActivated || navigationAction.targetFrame == nil {
+            openExternalURL(url)
+            decisionHandler(.cancel)
+            return
+        }
+
+        decisionHandler(.allow)
+    }
+}
+
+// MARK: - WKUIDelegate
+
+extension WebViewController: WKUIDelegate {
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if let url = navigationAction.request.url {
+            openExternalURL(url)
+        }
+        return nil
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptAlertPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping () -> Void
+    ) {
+        let alert = UIAlertController(title: "CJA", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in completionHandler() })
+        present(alert, animated: true)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping (Bool) -> Void
+    ) {
+        let alert = UIAlertController(title: "CJA", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in completionHandler(true) })
+        present(alert, animated: true)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptTextInputPanelWithPrompt prompt: String,
+        defaultText: String?,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping (String?) -> Void
+    ) {
+        let alert = UIAlertController(title: "CJA", message: prompt, preferredStyle: .alert)
+        alert.addTextField { tf in
+            tf.text = defaultText
+        }
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(nil) })
+        alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in
+            completionHandler(alert.textFields?.first?.text)
+        })
+        present(alert, animated: true)
+    }
+}

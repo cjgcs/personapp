@@ -1,0 +1,49 @@
+name: CJA
+options:
+  bundleIdPrefix: com.cjgcs
+  deploymentTarget:
+    iOS: "15.0"
+  xcodeVersion: "16.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0.1"
+    CURRENT_PROJECT_VERSION: "2"
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    GENERATE_INFOPLIST_FILE: NO
+    ENABLE_BITCODE: NO
+
+targets:
+  CJA:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    info:
+      path: Resources/Info.plist
+    sources:
+      - path: CJA
+      - path: Resources/Assets.xcassets
+      - path: Resources/LaunchScreen.storyboard
+      - path: Resources/ios-bridge
+        type: folder
+        buildPhase: resources
+      - path: ../app/src/main/assets/web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: CJA
+        PRODUCT_BUNDLE_IDENTIFIER: com.cjgcs.aetherhub
+        INFOPLIST_FILE: Resources/Info.plist
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+    schemes:
+      CJA:
+        build:
+          targets:
+            CJA: all
+        archive:
+          config: Release
