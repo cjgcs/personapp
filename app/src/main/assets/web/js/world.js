@@ -94,107 +94,195 @@
 
   var DEFAULT_EVENTS = [
     {
-      id: 'ev_1',
-      title: '全球开源大模型算力协作峰会发布新一代端侧推理标准',
+      id: 'gn_def_1',
+      title: '美股主要交易所推进 23 小时全天候交易机制与全球盘后流动性升级',
+      location: '美国 · 纽约',
+      region: 'americas',
+      lat: 40.71,
+      lng: -74.01,
+      category: 'economy',
+      impact: '高',
+      time: '今日 08:30',
+      source: '中新网国际',
+      url: 'https://www.chinanews.com.cn/world/',
+      summary: '海外核心证券市场进一步延长交易时段以对接亚太与欧洲时区资金，跨时区定价传导速度明显加快。',
+      advice: '持有美股或 QDII 基金者建议检查仓位与止损策略，留意盘前盘后波动放大风险，避免熬夜追涨杀跌。',
+      bookmarked: false
+    },
+    {
+      id: 'gn_def_2',
+      title: '全球开源大模型算力协作峰会发布新一代端侧推理能效标准',
       location: '美国 · 旧金山',
       region: 'americas',
       lat: 37.77,
       lng: -122.42,
       category: 'tech',
       impact: '高',
-      time: '今日 08:30',
-      summary: '多家头部实验室联合推出轻量化端侧推理开放协议，笔记本与手机离线运行 10B 级模型的能效提升近 40%。',
-      bookmarked: true
+      time: '今日 09:05',
+      source: '36氪全球',
+      url: 'https://36kr.com/',
+      summary: '多家头部实验室联合推出轻量化端侧推理开放协议，笔记本与手机离线运行模型的能效提升近 40%。',
+      advice: '全球 AI 与算力迭代正在重塑个人效率边界：建议评估自身工作流中可引入的新工具，持续跟进端侧 AI 技能栈。',
+      bookmarked: false
     },
     {
-      id: 'ev_2',
-      title: '亚太绿色能源与跨境储能电网框架在新加坡达成共识',
+      id: 'gn_def_3',
+      title: '亚太绿色能源与跨境储能电网合作框架在新加坡达成新共识',
       location: '新加坡',
       region: 'apac',
       lat: 1.35,
       lng: 103.82,
       category: 'climate',
       impact: '高',
-      time: '今日 09:45',
-      summary: '多国能源部门签署区域清洁电力互联备忘录，计划三年内建成首批跨海高压直流与兆瓦级固态储能节点。',
+      time: '今日 09:40',
+      source: '中新网国际',
+      url: 'https://www.chinanews.com.cn/world/',
+      summary: '多国能源部门签署区域清洁电力互联备忘录，计划加速跨海高压直流与兆瓦级固态储能节点建设。',
+      advice: '绿色能源与储能出海具备中长期确定性：可关注国内新能源设备、电网与储能产业链的海外订单进展。',
       bookmarked: false
     },
     {
-      id: 'ev_3',
-      title: '国际电信联盟公布 6G 低轨卫星直连终端频谱试验进展',
+      id: 'gn_def_4',
+      title: '欧洲央行与多国金融机构联合发布跨境数字结算韧性年度评估',
+      location: '德国 · 法兰克福',
+      region: 'europe',
+      lat: 50.11,
+      lng: 8.68,
+      category: 'economy',
+      impact: '高',
+      time: '今日 10:15',
+      source: 'FT中文网',
+      url: 'https://www.ftchinese.com/',
+      summary: '报告重点聚焦欧洲通胀节奏、利率政策路径与跨境即时结算互操作性，提出统一压力测试框架。',
+      advice: '宏观利率预期直接影响欧元汇率与全球资产定价：有欧洲留学、差旅或外贸结算需求者可结合汇率条分批换汇。',
+      bookmarked: false
+    },
+    {
+      id: 'gn_def_5',
+      title: '国际电信联盟公布 6G 低轨卫星直连终端频谱协调最新进展',
       location: '瑞士 · 日内瓦',
       region: 'europe',
       lat: 46.20,
       lng: 6.14,
       category: 'tech',
       impact: '中',
-      time: '今日 10:20',
-      summary: '新一轮天地一体化通信标准草案完成阶段评审，偏远地区与海洋航线的高速低时延直连能力加速落地。',
+      time: '今日 10:45',
+      source: '中新网国际',
+      url: 'https://www.chinanews.com.cn/world/',
+      summary: '新一轮天地一体化通信标准草案完成阶段评审，远洋航线与偏远地区的手机直连应急通信加速普及。',
+      advice: '卫星通信与低空经济正走向商业落地：近期选购旗舰手机或户外装备时可关注卫星消息支持能力。',
       bookmarked: false
     },
     {
-      id: 'ev_4',
-      title: '东亚高端半导体封装与光子互连产线实现量产良率突破',
-      location: '中国 · 上海',
+      id: 'gn_def_6',
+      title: '日本央行货币政策动向引发亚太外汇与旅游消费市场广泛关注',
+      location: '日本 · 东京',
       region: 'apac',
-      lat: 31.23,
-      lng: 121.47,
+      lat: 35.68,
+      lng: 139.65,
       category: 'economy',
       impact: '高',
       time: '今日 11:10',
-      summary: '新一代硅光共封装（CPO）测试产线良率跃升至商用门槛，显著降低数据中心集群互联功耗。',
-      bookmarked: true
-    },
-    {
-      id: 'ev_5',
-      title: '欧洲央行与多国智库联合发布数字金融韧性年度评估',
-      location: '德国 · 法兰克福',
-      region: 'europe',
-      lat: 50.11,
-      lng: 8.68,
-      category: 'economy',
-      impact: '中',
-      time: '今日 11:50',
-      summary: '报告重点聚焦跨境即时结算互操作性与 AI 风险监控规范，提出面向 2027 年的统一压力测试框架。',
+      source: '中新网财经',
+      url: 'https://www.chinanews.com.cn/cj/',
+      summary: '市场密切关注日本通胀数据与利率调整窗口，日元汇率波动对跨境旅游、日企供应链及套息交易影响显著。',
+      advice: '近期计划赴日旅游或海淘者，建议关注看板中 JPY/CNY 实时汇率变化，在低位分批锁汇以降低出行成本。',
       bookmarked: false
     },
     {
-      id: 'ev_6',
-      title: '联合国教科文组织启动濒危数字文化遗产全球镜像计划',
+      id: 'gn_def_7',
+      title: '国际航天合作论坛聚焦深空探测、气候遥感与商业发射协同',
+      location: '中国 · 香港',
+      region: 'apac',
+      lat: 22.32,
+      lng: 114.17,
+      category: 'tech',
+      impact: '中',
+      time: '今日 11:40',
+      source: '中新网国际',
+      url: 'https://www.chinanews.com.cn/world/',
+      summary: '多国航天机构与科研团队探讨遥感数据开放共享机制，携手应对气候变化、防灾减灾与可持续发展挑战。',
+      advice: '商业航天与空天信息产业进入密集催化期：可将其纳入个人行业观察清单，追踪关键商业化落地节点。',
+      bookmarked: false
+    },
+    {
+      id: 'gn_def_8',
+      title: '中东主要产油国重申能源市场稳定预期，国际油价与航运成本受关注',
+      location: '沙特 · 利雅得',
+      region: 'mena',
+      lat: 24.71,
+      lng: 46.68,
+      category: 'geopolitics',
+      impact: '高',
+      time: '今日 12:05',
+      source: '中新网国际',
+      url: 'https://www.chinanews.com.cn/world/',
+      summary: '产油国组织评估全球原油供需与红海航线安全态势，国际能源与集装箱运价维持区间震荡。',
+      advice: '能源与航运扰动易传导至油价及跨境物流成本：外贸从业者宜预留物流缓冲周期，自驾族可留意国内油价调价窗口。',
+      bookmarked: false
+    },
+    {
+      id: 'gn_def_9',
+      title: '联合国教科文组织扩大全球数字文化遗产与开放学术档案覆盖',
       location: '法国 · 巴黎',
       region: 'europe',
-      lat: 48.85,
+      lat: 48.86,
       lng: 2.35,
       category: 'culture',
-      impact: '关注',
-      time: '今日 12:15',
-      summary: '利用高精度三维激光扫描与分布式开放档案库，为全球 120 处古籍与建筑遗迹建立永久开放数字孪生。',
+      impact: '中',
+      time: '今日 12:30',
+      source: '中新网国际',
+      url: 'https://www.chinanews.com.cn/world/',
+      summary: '通过高精度三维扫描与多语种开放数据库，全球百余座博物馆与古籍馆藏向公众免费开放线上研习。',
+      advice: '善用全球免费开放的数字人文与学术资源：可将感兴趣主题摘录到今日复盘，作为长期个人知识库素材。',
       bookmarked: false
     },
     {
-      id: 'ev_7',
-      title: '东非数字农业与气象微站网络覆盖突破百万农户',
-      location: '肯尼亚 · 内罗毕',
-      region: 'mena',
-      lat: -1.29,
-      lng: 36.82,
-      category: 'climate',
-      impact: '关注',
-      time: '今日 13:00',
-      summary: '低成本太阳能微气象站结合短临预报推送，帮助干旱敏感区提升灌溉效率并减少农作物极端天气损失。',
-      bookmarked: false
-    },
-    {
-      id: 'ev_8',
-      title: '环太平洋海洋深潜科考队在马里亚纳海沟发现新型极端生物群落',
-      location: '日本 · 东京 / 西太平洋',
-      region: 'apac',
-      lat: 35.68,
-      lng: 139.69,
+      id: 'gn_def_10',
+      title: '英国与欧洲多国优化科技人才签证与跨境数字游民居留便利措施',
+      location: '英国 · 伦敦',
+      region: 'europe',
+      lat: 51.51,
+      lng: -0.13,
       category: 'geopolitics',
       impact: '中',
-      time: '今日 14:05',
-      summary: '联合科考航次采集到深海热液口高分辨率影像样本，为深海碳循环与地壳演化研究提供关键一手数据。',
+      time: '今日 13:00',
+      source: 'BBC中文',
+      url: 'https://www.bbc.com/zhongwen/simp',
+      summary: '多国针对 AI、绿色工程与数字服务领域简化工作签证审批周期，以吸引全球高技能专业人才。',
+      advice: '有海外求学、外企求职或跨境远程办公规划者，建议提前查阅目标国官方移民局最新政策与语言认证要求。',
+      bookmarked: false
+    },
+    {
+      id: 'gn_def_11',
+      title: '东南亚数字经济与跨境即时支付互联规模再创新高',
+      location: '东南亚 · 曼谷',
+      region: 'apac',
+      lat: 13.76,
+      lng: 100.50,
+      category: 'economy',
+      impact: '中',
+      time: '今日 13:30',
+      source: '中新网财经',
+      url: 'https://www.chinanews.com.cn/cj/',
+      summary: '东盟多国二维码支付互通与中文旅游服务普及度持续提升，带动区域电商、文旅与本地生活服务增长。',
+      advice: '计划赴东南亚自由行或开展出海业务者，可直接利用国内主流移动支付扫码消费，并提前了解当地免签停留天数。',
+      bookmarked: false
+    },
+    {
+      id: 'gn_def_12',
+      title: '南美清洁矿产与新能源产业链合作加速推进，绿色供应链格局演变',
+      location: '巴西 · 圣保罗',
+      region: 'americas',
+      lat: -23.55,
+      lng: -46.63,
+      category: 'climate',
+      impact: '中',
+      time: '今日 14:00',
+      source: '中新网国际',
+      url: 'https://www.chinanews.com.cn/world/',
+      summary: '拉美多国加强锂矿深加工环保标准与清洁电力配套投资，推动全球动力电池上游供应链多元化。',
+      advice: '上游资源价格与环保标准变化会影响新能源车及储能成本：可关注相关行业周期拐点，理性看待短期题材炒作。',
       bookmarked: false
     }
   ];
@@ -202,11 +290,12 @@
   var CITY_PRESETS = [
     { name: '中国 · 北京', lat: 39.90, lng: 116.40, region: 'apac' },
     { name: '中国 · 上海', lat: 31.23, lng: 121.47, region: 'apac' },
-    { name: '中国 · 深圳', lat: 22.54, lng: 114.06, region: 'apac' },
+    { name: '中国 · 香港', lat: 22.32, lng: 114.17, region: 'apac' },
     { name: '日本 · 东京', lat: 35.68, lng: 139.69, region: 'apac' },
     { name: '新加坡',      lat: 1.35,  lng: 103.82, region: 'apac' },
     { name: '美国 · 旧金山', lat: 37.77, lng: -122.42, region: 'americas' },
     { name: '美国 · 纽约', lat: 40.71, lng: -74.00, region: 'americas' },
+    { name: '美国 · 华盛顿', lat: 38.90, lng: -77.04, region: 'americas' },
     { name: '英国 · 伦敦', lat: 51.51, lng: -0.13, region: 'europe' },
     { name: '法国 · 巴黎', lat: 48.85, lng: 2.35, region: 'europe' },
     { name: '瑞士 · 日内瓦', lat: 46.20, lng: 6.14, region: 'europe' },
@@ -215,8 +304,70 @@
     { name: '澳大利亚 · 悉尼', lat: -33.87, lng: 151.21, region: 'apac' }
   ];
 
+  function generateAdvice(item) {
+    if (item && item.advice && String(item.advice).trim()) {
+      return String(item.advice).trim();
+    }
+    var text = (((item && item.title) || '') + ' ' + ((item && item.summary) || '')).toLowerCase();
+    var cat = (item && item.category) || 'geopolitics';
+    var loc = (item && item.location) || '全球';
+    if (/美股|纳斯达克|道琼斯|股市|债市/.test(text)) {
+      return '涉及海外核心资本市场波动：持有美股或 QDII 基金者建议检查仓位与风险敞口，避免情绪化追涨杀跌。';
+    }
+    if (/美联储|央行|降息|加息|利率|通胀/.test(text)) {
+      return '宏观利率预期影响全球资产定价与汇率：可关注美元/人民币汇率与稳健资产配置节奏，避免高杠杆操作。';
+    }
+    if (/汇率|美元|日元|欧元|黄金|原油|石油/.test(text)) {
+      return '汇市与大宗商品波动传导较快：近期有换汇、海外消费或跨境采购计划者，可结合实时汇率分批操作。';
+    }
+    if (/关税|贸易|制裁|供应链|航运/.test(text)) {
+      return '跨境贸易与供应链扰动可能推高成本：相关行业从业者建议提前核查备货周期与替代物流方案。';
+    }
+    if (/\bai\b|大模型|人工智能|芯片|半导体|算力|机器人|开源/.test(text)) {
+      return '全球 AI 与科技演进加速：建议评估自身工作流可引入的新工具，持续保持核心技能迭代。';
+    }
+    if (/签证|免签|航班|航空|旅游|地震|台风|预警/.test(text)) {
+      return '涉及 ' + loc + ' 周边出行与安全动态：近期有出境计划者请提前确认航司政策、签证要求与安全提醒。';
+    }
+    if (cat === 'climate') {
+      return '气候与能源转型持续影响产业与出行成本：可关注绿色能源趋势，日常安排留意极端天气预警。';
+    }
+    if (cat === 'culture') {
+      return '跨文化与社会趋势有助于拓宽视野：可点击原文深入了解，或一键摘录进今日复盘沉淀知识。';
+    }
+    return '建议点击原文链接核实多方信源；如与你的工作、资产配置或出行相关，可一键加入今日待办跟进。';
+  }
+
   function createDefaultEvents() {
     return DEFAULT_EVENTS.map(function (e) { return Object.assign({}, e); });
+  }
+
+  function isHttpOrigin() {
+    return window.location && (window.location.protocol === 'https:' || window.location.protocol === 'http:');
+  }
+
+  function fetchGlobalNews() {
+    if (!isHttpOrigin()) {
+      return Promise.reject(new Error('OFFLINE_PROTOCOL'));
+    }
+    return fetch('/api/global-news', { headers: { 'Accept': 'application/json' } })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        if (!data || !data.ok || !Array.isArray(data.items) || !data.items.length) {
+          throw new Error('EMPTY_FEED');
+        }
+        return {
+          items: data.items.map(function (it) {
+            return Object.assign({}, it, { advice: generateAdvice(it) });
+          }),
+          sources: Array.isArray(data.sources) ? data.sources : [],
+          aiEnhanced: Boolean(data.aiEnhanced),
+          updatedAt: data.updatedAt || Date.now()
+        };
+      });
   }
 
   function isDarkTheme() { return document.documentElement.dataset.theme === 'dark'; }
@@ -1089,6 +1240,8 @@
     REGIONS: REGIONS,
     CITY_PRESETS: CITY_PRESETS,
     createDefaultEvents: createDefaultEvents,
+    generateAdvice: generateAdvice,
+    fetchGlobalNews: fetchGlobalNews,
     createViewport: createViewport,
     createMiniGlobe: createMiniGlobe,
     getCategoryColor: getCategoryColor

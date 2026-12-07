@@ -5052,3 +5052,202 @@ html[data-theme="dark"] .inc-sum-chip.inc-today strong.tick-flash {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ==========================================================================
+   China Domestic Daily News (20 Items) + Global News Advice & URL Detail Modal
+   ========================================================================== */
+
+.world-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.news-card[data-ch="politics"] { border-top-color: var(--g-red); }
+.news-card[data-ch="politics"] .news-ch-tag { background: var(--g-red-soft); color: var(--g-red-text); }
+.news-card[data-ch="society"] { border-top-color: var(--g-green); }
+.news-card[data-ch="society"] .news-ch-tag { background: var(--g-green-soft); color: var(--g-green-text); }
+.news-card[data-ch="life"] { border-top-color: var(--g-purple); }
+.news-card[data-ch="life"] .news-ch-tag { background: var(--g-purple-soft); color: var(--g-purple-text); }
+
+.cover-nw-item[data-ch="politics"] { border-left-color: var(--g-red); }
+.cover-nw-item[data-ch="society"] { border-left-color: var(--g-green); }
+.cover-nw-item[data-ch="life"] { border-left-color: var(--g-purple); }
+
+.news-card-clickable {
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.news-card-clickable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+}
+
+.news-head-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.news-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.news-act-link {
+  color: var(--g-blue-text);
+  background: var(--g-blue-soft);
+  font-weight: 600;
+  max-width: 155px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.world-advice-box {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--g-yellow-soft);
+  border: 1px solid rgba(249, 171, 0, 0.28);
+}
+
+.world-advice-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--g-yellow-text);
+  margin-bottom: 4px;
+}
+
+.advice-ai-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--g-blue);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.world-advice-text {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+.news-url-box {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.spot-url-box {
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+}
+
+.news-url-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.news-url-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.news-url-link {
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--g-blue-text);
+  word-break: break-all;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.news-url-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.news-detail-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.news-detail-headline {
+  font-size: 16.5px;
+  line-height: 1.45;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 2px 0 6px;
+}
+
+.news-detail-summary {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.news-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.spot-source {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--bg-elevated);
+}
+
+.event-row-advice,
+.cover-ev-advice {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--g-yellow-text);
+  margin-top: 3px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.event-row-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.event-open-detail {
+  color: var(--g-blue-text);
+  font-weight: 600;
+  padding: 2px 6px;
+}

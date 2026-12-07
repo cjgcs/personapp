@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link rel="apple-touch-icon" href="assets/icon.svg">
   <title>AETHER // 效率与世界简报工作台</title>
-  <link rel="stylesheet" href="css/styles.css?v=20261130j">
+  <link rel="stylesheet" href="css/styles.css?v=20261207a">
 </head>
 <body data-timer-mode="focus" data-timer-state="idle">
   <div class="bg-canvas" aria-hidden="true"></div>
@@ -62,11 +62,11 @@
         </button>
         <button type="button" class="nav-tab nav-red" data-view="world" role="tab" aria-selected="false">
           <span class="nav-dot"></span>
-          <span>全球重大事件</span>
+          <span>全球新闻</span>
         </button>
         <button type="button" class="nav-tab nav-yellow" data-view="news" role="tab" aria-selected="false">
           <span class="nav-dot"></span>
-          <span>每日新闻</span>
+          <span>国内新闻</span>
         </button>
         <button type="button" class="nav-tab nav-green" data-view="almanac" role="tab" aria-selected="false">
           <span class="nav-dot"></span>
@@ -295,31 +295,31 @@
           <div class="cover-card-head">
             <div class="panel-title-group">
               <span class="panel-badge badge-red mono">02</span>
-              <h2 class="panel-title">全球重大事件 · 3D 地球 / 2D 平面地图</h2>
+              <h2 class="panel-title">全球新闻 · 3D 地球 / 2D 地图 & 应对建议</h2>
             </div>
-            <span class="enter-chip enter-red">进入地球与地图 →</span>
+            <span class="enter-chip enter-red">查看全球新闻 →</span>
           </div>
 
           <div class="cover-world-body">
-            <div class="cover-globe-box" title="点击地球信标直接跳转至 2D 平面地图精准定位">
+            <div class="cover-globe-box" title="点击地球信标直接跳转至 2D 平面地图查看详情与建议">
               <canvas id="cover-globe-canvas" class="cover-globe-canvas" aria-label="微缩 3D 地球模型"></canvas>
-              <span class="cover-globe-tip">点信标直达 2D 地图</span>
+              <span class="cover-globe-tip">点信标看建议与链接</span>
             </div>
             <div class="cover-world-list-wrap">
-              <div class="cover-sec-lbl">今日全球热点定位（点击任一条直达 2D 平面图）</div>
+              <div class="cover-sec-lbl">今日全球热点与行动建议（点击直达详情与原文）</div>
               <ul class="cover-event-list" id="cover-event-list"></ul>
             </div>
           </div>
         </article>
 
-        <!-- Bento 3: 每日新闻（五大谷歌色频道） -->
-        <article class="panel cover-card accent-yellow" data-open-view="news" tabindex="0" role="button" aria-label="进入每日新闻">
+        <!-- Bento 3: 中国国内每日新闻（20 条实时要闻） -->
+        <article class="panel cover-card accent-yellow" data-open-view="news" tabindex="0" role="button" aria-label="进入中国国内每日新闻">
           <div class="cover-card-head">
             <div class="panel-title-group">
               <span class="panel-badge badge-yellow mono">03</span>
-              <h2 class="panel-title">每日新闻 · 科技 / 时事 / 人文 / 财经 / 生活</h2>
+              <h2 class="panel-title">中国国内每日新闻 · 20 条实时要闻</h2>
             </div>
-            <span class="enter-chip enter-yellow">阅读全部资讯 →</span>
+            <span class="enter-chip enter-yellow">阅读全部 20 条 →</span>
           </div>
 
           <div class="cover-news-body">
@@ -657,8 +657,8 @@
         <section class="panel world-stage-panel accent-blue">
           <div class="panel-header world-stage-header">
             <div class="panel-title-group">
-              <span class="panel-badge badge-red mono">GEO</span>
-              <h2 class="panel-title">全球重大事件态势（高清双层地图）</h2>
+              <span class="panel-badge badge-red mono">GLOBAL</span>
+              <h2 class="panel-title">全球新闻态势（3D 地球 / 2D 地图 · 含应对建议）</h2>
             </div>
 
             <div class="layer-switch" role="tablist" aria-label="地球与平面地图切换">
@@ -685,13 +685,13 @@
                 <span class="toggle-track"></span>
                 <span>自动自转</span>
               </label>
-              <span class="world-hint" id="world-stage-hint">拖拽旋转地球 · 点击任意事件信标直接跳转 2D 平面地图</span>
+              <span class="world-hint" id="world-stage-hint">拖拽旋转地球 · 点击信标查看全球新闻、建议与原文链接</span>
             </div>
           </div>
 
           <div class="geo-canvas-wrap">
-            <canvas id="world-globe-canvas" class="geo-canvas" aria-label="3D 地球事件模型"></canvas>
-            <canvas id="world-map-canvas" class="geo-canvas hidden" aria-label="2D 平面世界事件地图"></canvas>
+            <canvas id="world-globe-canvas" class="geo-canvas" aria-label="3D 地球全球新闻模型"></canvas>
+            <canvas id="world-map-canvas" class="geo-canvas hidden" aria-label="2D 平面全球新闻地图"></canvas>
             <div class="map-tooltip hidden" id="world-tooltip"></div>
           </div>
 
@@ -707,10 +707,13 @@
         <section class="panel world-list-panel accent-red">
           <div class="panel-header">
             <div class="panel-title-group">
-              <span class="panel-badge badge-blue mono" id="world-count-badge">8</span>
-              <h2 class="panel-title">事件位置与详情汇报（点击直达 2D 定位）</h2>
+              <span class="panel-badge badge-blue mono" id="world-count-badge">12</span>
+              <h2 class="panel-title">全球新闻详情、建议与原文链接</h2>
             </div>
-            <button type="button" class="btn-primary btn-sm" id="btn-open-add-event">+ 录入事件</button>
+            <div class="world-head-actions">
+              <button type="button" class="btn-secondary btn-sm" id="btn-refresh-world" title="拉取最新中文全球新闻与建议">↻ 刷新全球新闻</button>
+              <button type="button" class="btn-primary btn-sm" id="btn-open-add-event">+ 录入新闻</button>
+            </div>
           </div>
 
           <div class="event-spotlight" id="event-spotlight"></div>
@@ -730,25 +733,25 @@
     </div>
 
     <!-- =====================================================================
-         VIEW 3: 每日新闻 (Multi-Color 5-Channel News Hub)
+         VIEW 3: 中国国内每日新闻 (20 Live Domestic Headlines + Clickable Links)
          ===================================================================== -->
     <div class="page-view hidden" id="view-news">
       <div class="news-layout">
         <div class="panel news-toolbar-panel accent-yellow">
           <div class="news-toolbar-top">
-            <div class="news-channels" role="tablist" aria-label="新闻频道">
+            <div class="news-channels" role="tablist" aria-label="国内新闻频道">
               <button type="button" class="ch-pill active" data-ch="all">全部资讯</button>
-              <button type="button" class="ch-pill ch-blue" data-ch="tech">科技前沿</button>
-              <button type="button" class="ch-pill ch-red" data-ch="world">时事事件</button>
-              <button type="button" class="ch-pill ch-purple" data-ch="culture">人文艺术</button>
+              <button type="button" class="ch-pill ch-red" data-ch="politics">时政要闻</button>
               <button type="button" class="ch-pill ch-yellow" data-ch="finance">商业财经</button>
-              <button type="button" class="ch-pill ch-green" data-ch="life">生活科学</button>
+              <button type="button" class="ch-pill ch-blue" data-ch="tech">科技数码</button>
+              <button type="button" class="ch-pill ch-green" data-ch="society">社会民生</button>
+              <button type="button" class="ch-pill ch-purple" data-ch="life">文化生活</button>
               <button type="button" class="ch-pill ch-star" data-ch="bookmarked">★ 已收藏</button>
             </div>
 
             <div class="news-controls">
-              <input type="search" id="news-search" class="news-search-input" placeholder="搜索标题或关键词..." aria-label="搜索新闻">
-              <button type="button" class="btn-secondary btn-sm" id="btn-refresh-news" title="尝试拉取免 Key 实时科技资讯源">↻ 刷新实时源</button>
+              <input type="search" id="news-search" class="news-search-input" placeholder="搜索国内新闻标题或来源..." aria-label="搜索国内新闻">
+              <button type="button" class="btn-secondary btn-sm" id="btn-refresh-news" title="从国内主流公开源拉取最新 20 条国内新闻">↻ 刷新国内 20 条</button>
               <button type="button" class="btn-primary btn-sm" id="btn-open-add-news">+ 手动收录</button>
             </div>
           </div>
@@ -1224,11 +1227,11 @@
       </button>
       <button type="button" class="mob-tab mob-red" data-view="world">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><line x1="3" y1="12" x2="21" y2="12"></line><path d="M12 3a14.5 14.5 0 0 1 0 18 14.5 14.5 0 0 1 0-18"></path></svg>
-        <span>地球</span>
+        <span>全球</span>
       </button>
       <button type="button" class="mob-tab mob-yellow" data-view="news">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path><line x1="10" y1="7" x2="18" y2="7"></line><line x1="10" y1="12" x2="18" y2="12"></line><line x1="10" y1="17" x2="15" y2="17"></line></svg>
-        <span>新闻</span>
+        <span>国内</span>
       </button>
       <button type="button" class="mob-tab mob-green" data-view="almanac">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -1388,19 +1391,19 @@
     <form class="dialog-shell" id="form-add-event">
       <div class="dialog-header">
         <div>
-          <span class="panel-badge badge-red mono">GEO EVENT</span>
-          <h3 id="add-event-title">录入全球重大事件</h3>
+          <span class="panel-badge badge-red mono">GLOBAL NEWS</span>
+          <h3 id="add-event-title">录入全球新闻</h3>
         </div>
         <button type="button" class="icon-btn" id="btn-close-add-event" aria-label="关闭">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
       <div class="dialog-body">
-        <label class="cfg-input-group"><span>事件标题 *</span><input type="text" id="ev-in-title" required maxlength="80" placeholder="输入重大事件标题..."></label>
+        <label class="cfg-input-group"><span>新闻标题 *</span><input type="text" id="ev-in-title" required maxlength="100" placeholder="输入全球新闻标题..."></label>
         <div class="cfg-grid-2">
           <label class="cfg-input-group"><span>快速选择城市坐标</span><select id="ev-in-preset"></select></label>
           <label class="cfg-input-group">
-            <span>事件分类</span>
+            <span>新闻分类</span>
             <select id="ev-in-cat">
               <option value="tech">科技突破（蓝）</option>
               <option value="geopolitics">国际时事（红）</option>
@@ -1415,50 +1418,68 @@
           <label class="cfg-input-group"><span>纬度 Lat</span><input type="number" id="ev-in-lat" step="0.01" min="-85" max="85" value="39.90"></label>
           <label class="cfg-input-group"><span>经度 Lng</span><input type="number" id="ev-in-lng" step="0.01" min="-180" max="180" value="116.40"></label>
         </div>
-        <label class="cfg-input-group"><span>事件描述与影响分析 *</span><textarea id="ev-in-summary" rows="3" required placeholder="简述核心进展、影响范围及值得关注的要点..."></textarea></label>
+        <label class="cfg-input-group"><span>新闻摘要 *</span><textarea id="ev-in-summary" rows="2" required placeholder="简述核心进展、影响范围及关键事实..."></textarea></label>
+        <label class="cfg-input-group"><span>💡 应对与关注建议（留空自动生成）</span><textarea id="ev-in-advice" rows="2" placeholder="可选：输入针对个人的投资、出行或工作建议，留空将按领域自动生成..."></textarea></label>
+        <label class="cfg-input-group"><span>原文网站链接（可选）</span><input type="url" id="ev-in-url" placeholder="https://..."></label>
         <div class="cfg-inline-actions">
-          <button type="submit" class="btn-primary btn-sm">添加到地球与 2D 平面地图</button>
+          <button type="submit" class="btn-primary btn-sm">添加到全球新闻与地图</button>
           <button type="button" class="btn-secondary btn-sm" id="btn-cancel-add-event">取消</button>
         </div>
       </div>
     </form>
   </dialog>
 
-  <!-- Add Daily News Modal -->
+  <!-- Add Domestic Daily News Modal -->
   <dialog class="cockpit-dialog" id="add-news-dialog" aria-labelledby="add-news-title">
     <form class="dialog-shell" id="form-add-news">
       <div class="dialog-header">
         <div>
-          <span class="panel-badge badge-yellow mono">NEWS</span>
-          <h3 id="add-news-title">手动收录每日资讯</h3>
+          <span class="panel-badge badge-yellow mono">CN NEWS</span>
+          <h3 id="add-news-title">手动收录国内新闻</h3>
         </div>
         <button type="button" class="icon-btn" id="btn-close-add-news" aria-label="关闭">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
       <div class="dialog-body">
-        <label class="cfg-input-group"><span>新闻标题 *</span><input type="text" id="nw-in-title" required maxlength="100" placeholder="输入资讯标题..."></label>
+        <label class="cfg-input-group"><span>新闻标题 *</span><input type="text" id="nw-in-title" required maxlength="100" placeholder="输入国内新闻标题..."></label>
         <div class="cfg-grid-2">
           <label class="cfg-input-group">
             <span>所属频道</span>
             <select id="nw-in-ch">
-              <option value="tech">科技前沿（蓝）</option>
-              <option value="world">时事事件（红）</option>
-              <option value="culture">人文艺术（紫）</option>
+              <option value="politics">时政要闻（红）</option>
               <option value="finance">商业财经（黄）</option>
-              <option value="life">生活科学（绿）</option>
+              <option value="tech">科技数码（蓝）</option>
+              <option value="society">社会民生（绿）</option>
+              <option value="life">文化生活（紫）</option>
             </select>
           </label>
           <label class="cfg-input-group"><span>来源媒体</span><input type="text" id="nw-in-source" value="手动收录"></label>
         </div>
         <label class="cfg-input-group"><span>摘要内容 *</span><textarea id="nw-in-summary" rows="3" required placeholder="摘录核心观点或事件概要..."></textarea></label>
-        <label class="cfg-input-group"><span>原文链接（可选）</span><input type="url" id="nw-in-url" placeholder="https://..."></label>
+        <label class="cfg-input-group"><span>对应网站链接（推荐填写）</span><input type="url" id="nw-in-url" placeholder="https://..."></label>
         <div class="cfg-inline-actions">
-          <button type="submit" class="btn-primary btn-sm">收录到每日新闻</button>
+          <button type="submit" class="btn-primary btn-sm">收录到国内每日新闻</button>
           <button type="button" class="btn-secondary btn-sm" id="btn-cancel-add-news">取消</button>
         </div>
       </div>
     </form>
+  </dialog>
+
+  <!-- News / Global News Detail & Source Link Modal -->
+  <dialog class="cockpit-dialog news-detail-dialog" id="news-detail-dialog" aria-labelledby="news-detail-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <span class="panel-badge badge-yellow mono" id="news-detail-badge">国内新闻</span>
+          <h3 id="news-detail-title">新闻详情与原文链接</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-news-detail" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="dialog-body" id="news-detail-body"></div>
+    </div>
   </dialog>
 
   <!-- Add Custom Dish Modal -->
@@ -1952,17 +1973,17 @@
   </div>
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script defer src="js/almanac.js?v=20261130j"></script>
-  <script defer src="js/world.js?v=20261130j"></script>
-  <script defer src="js/news.js?v=20261130j"></script>
-  <script defer src="js/food.js?v=20261130j"></script>
-  <script defer src="js/rates.js?v=20261130j"></script>
-  <script defer src="js/weather.js?v=20261130j"></script>
-  <script defer src="js/storage.js?v=20261130j"></script>
-  <script defer src="js/sync.js?v=20261130j"></script>
-  <script defer src="js/reminder.js?v=20261130j"></script>
-  <script defer src="js/audio.js?v=20261130j"></script>
-  <script defer src="js/markdown.js?v=20261130j"></script>
-  <script defer src="js/app.js?v=20261130j"></script>
+  <script defer src="js/almanac.js?v=20261207a"></script>
+  <script defer src="js/world.js?v=20261207a"></script>
+  <script defer src="js/news.js?v=20261207a"></script>
+  <script defer src="js/food.js?v=20261207a"></script>
+  <script defer src="js/rates.js?v=20261207a"></script>
+  <script defer src="js/weather.js?v=20261207a"></script>
+  <script defer src="js/storage.js?v=20261207a"></script>
+  <script defer src="js/sync.js?v=20261207a"></script>
+  <script defer src="js/reminder.js?v=20261207a"></script>
+  <script defer src="js/audio.js?v=20261207a"></script>
+  <script defer src="js/markdown.js?v=20261207a"></script>
+  <script defer src="js/app.js?v=20261207a"></script>
 </body>
 </html>

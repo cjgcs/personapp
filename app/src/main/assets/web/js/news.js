@@ -1,6 +1,7 @@
 /* ==========================================================================
-   AETHER // Multi-Channel Daily News Hub (Google 5-Color Channels)
-   Keyless live fetch (Hacker News / Wikipedia) + rich curated offline Chinese feed.
+   AETHER // China Domestic Daily News Hub (20 Live Domestic Items)
+   - Fetches 20 real-time Chinese domestic headlines from /api/cn-news
+   - Full offline fallback with 20 curated Chinese domestic items & real URLs
    ========================================================================== */
 
 (function () {
@@ -9,113 +10,220 @@
   window.Aether = window.Aether || {};
 
   var CHANNELS = {
-    all:     { label: '全部资讯', color: 'all' },
-    tech:    { label: '科技前沿', color: 'blue' },
-    world:   { label: '时事事件', color: 'red' },
-    culture: { label: '人文艺术', color: 'purple' },
-    finance: { label: '商业财经', color: 'yellow' },
-    life:    { label: '生活科学', color: 'green' }
+    all:      { label: '全部资讯', color: 'all' },
+    politics: { label: '时政要闻', color: 'red' },
+    finance:  { label: '商业财经', color: 'yellow' },
+    tech:     { label: '科技数码', color: 'blue' },
+    society:  { label: '社会民生', color: 'green' },
+    life:     { label: '文化生活', color: 'purple' }
   };
+
+  function normalizeChannel(ch) {
+    if (CHANNELS[ch] && ch !== 'all') return ch;
+    if (ch === 'world') return 'politics';
+    if (ch === 'culture') return 'life';
+    return 'politics';
+  }
 
   var DEFAULT_NEWS = [
     {
-      id: 'nw_1',
-      channel: 'tech',
-      title: '端侧本地智能体架构加速演进：隐私优先与零云端延迟成新趋势',
-      summary: '越来越多个人生产力工具开始回归纯本地存储与端侧计算，结合轻量化推理与即时同步能力，兼顾数据主权与响应速度。',
-      source: '前沿科技观察',
-      time: '08:15',
-      url: '',
-      bookmarked: true
+      id: 'cn_def_1',
+      channel: 'politics',
+      title: '国务院办公厅印发新一轮营商环境优化与政务服务“高效办成一件事”清单',
+      summary: '聚焦企业开办、跨省迁移、社保医保与高频便民事项，进一步压减办理时限与材料清单，提升全国一体化政务服务效能。',
+      source: '中新网要闻',
+      time: '08:05',
+      url: 'https://www.chinanews.com.cn/gn/',
+      bookmarked: false
     },
     {
-      id: 'nw_2',
+      id: 'cn_def_2',
+      channel: 'finance',
+      title: '国内公募基金与宽基 ETF 资金保持稳健流入，A 股核心资产关注度回升',
+      summary: '机构研报显示，宽基指数与红利低波品类成为个人长期配置主力，中长期耐心资本持续入市。',
+      source: '澎湃新闻 · 财经',
+      time: '08:20',
+      url: 'https://www.thepaper.cn/channel_25951',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_3',
       channel: 'tech',
-      title: '新一代硅光互连与低功耗芯片封装技术通过大规模集群验证',
-      summary: '研究团队展示光电共封装新方案，在同等算力吞吐下将数据中心互连能耗降低 35%，为绿色计算铺路。',
-      source: '芯片与架构周刊',
+      title: '国产端侧大模型与鸿蒙/安卓跨设备协同能力迎来新一轮版本升级',
+      summary: '国内主流终端厂商加速落地端侧语音总结、文档检索与隐私计算功能，显著降低日常办公与移动效率门槛。',
+      source: 'IT之家',
+      time: '08:35',
+      url: 'https://www.ithome.com/',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_4',
+      channel: 'society',
+      title: '全国铁路优化重点方向运力投放，多条城际高铁加密早晚高峰班次',
+      summary: '结合候补购票大数据动态加开临客，进一步便利京津冀、长三角、粤港澳及成渝城市群通勤与差旅出行。',
+      source: '中新网社会',
+      time: '08:50',
+      url: 'https://www.chinanews.com.cn/sh/',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_5',
+      channel: 'life',
+      title: '多地博物馆与公共图书馆延长晚间开放时段，推出数字典藏预约服务',
+      summary: '覆盖文物特展、非遗手作体验与静音自习空间，为都市职场人提供下班后的高质量文化休闲选择。',
+      source: '中新网文化',
       time: '09:05',
-      url: '',
+      url: 'https://www.chinanews.com.cn/cul/',
       bookmarked: false
     },
     {
-      id: 'nw_3',
-      channel: 'world',
-      title: '亚太与欧洲多国深化清洁能源与跨境储能电网标准协同',
-      summary: '国际能源论坛发布联合行动清单，重点推进固态储能安全规范、绿电溯源认证与极端气候应急电力调度。',
-      source: '环球时事简报',
-      time: '09:40',
-      url: '',
-      bookmarked: true
-    },
-    {
-      id: 'nw_4',
-      channel: 'world',
-      title: '低轨卫星直连手机频谱规范进入全球多国商用试点阶段',
-      summary: '多个区域电信联盟完成跨海及偏远山地通信测试，应急求救与轻量化数据消息服务将率先普及。',
-      source: '国际观察',
-      time: '10:25',
-      url: '',
+      id: 'cn_def_6',
+      channel: 'politics',
+      title: '国家发改委部署新一轮设备更新与消费品以旧换新政策衔接安排',
+      summary: '延续家电、数码产品与新能源汽车置换补贴便利化流程，鼓励线上线下直补直达个人消费者。',
+      source: '中新网要闻',
+      time: '09:20',
+      url: 'https://www.chinanews.com.cn/gn/',
       bookmarked: false
     },
     {
-      id: 'nw_5',
-      channel: 'culture',
-      title: '全球 120 座博物馆联合推出“开放数字人文典藏”计划',
-      summary: '涵盖古籍善本、建筑测绘与非遗音像的高清三维数字档案面向公众免费开放，支持离线学术与艺术研习。',
-      source: '人文与博物',
+      id: 'cn_def_7',
+      channel: 'finance',
+      title: '央行维护银行体系流动性合理充裕，个人房贷与消费信贷利率保持低位运行',
+      summary: '金融机构持续优化首套及改善型住房信贷服务，支持实体经济与居民合理消费需求平稳释放。',
+      source: '中新网财经',
+      time: '09:35',
+      url: 'https://www.chinanews.com.cn/cj/',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_8',
+      channel: 'tech',
+      title: '国内具身智能与工业机器人加速出海东南亚及欧洲制造业场景',
+      summary: '凭借完整供应链与高性价比优势，国产协作机器人与巡检机器人在海外仓储、汽车与电子产线订单快速增长。',
+      source: '36氪',
+      time: '09:50',
+      url: 'https://36kr.com/',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_9',
+      channel: 'society',
+      title: '医保个人账户家庭共济范围进一步扩大，支持跨省近亲属就医购药结算',
+      summary: '参保人可通过国家医保服务平台在线绑定共济关系，提升家庭医疗资金使用效率。',
+      source: '澎湃新闻',
+      time: '10:05',
+      url: 'https://www.thepaper.cn/',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_10',
+      channel: 'life',
+      title: '个人数字工具与本地化知识管理趋势观察：轻量化工作台成主流',
+      summary: '越来越多用户偏好无广告、跨端同步、支持 Markdown 导出的个人效率面板，减少信息过载与切换损耗。',
+      source: '少数派',
+      time: '10:20',
+      url: 'https://sspai.com/',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_11',
+      channel: 'politics',
+      title: '工信部推动 5G-A 与万兆光网在重点工业园区和商业核心区规模部署',
+      summary: '面向低空经济、智能网联汽车与超高清视频等新场景，夯实新型数字基础设施底座。',
+      source: '中新网要闻',
+      time: '10:35',
+      url: 'https://www.chinanews.com.cn/gn/',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_12',
+      channel: 'finance',
+      title: '国内跨境电商与外贸新业态保持韧性，海外仓数字化履约提速',
+      summary: '海关总署配套推出跨境贸易便利化举措，缩短中小出海企业通关与退税周期。',
+      source: '中新网财经',
       time: '10:50',
-      url: '',
+      url: 'https://www.chinanews.com.cn/cj/',
       bookmarked: false
     },
     {
-      id: 'nw_6',
-      channel: 'culture',
-      title: '“慢阅读”与纸质书店复兴：城市公共空间重新定义深度专注',
-      summary: '多地独立书店与社区图书馆推出无手机静音阅读时段，结合主题沙龙与手写笔记工作坊，受到年轻职场人青睐。',
-      source: '思想与文化',
+      id: 'cn_def_13',
+      channel: 'tech',
+      title: '国内新能源超充网络覆盖再提速，高速服务区快充桩密度显著提升',
+      summary: '800V 高压平台与液冷超充技术逐步普及，城际长途自驾补能时间缩短至 15 分钟区间。',
+      source: 'IT之家',
+      time: '11:05',
+      url: 'https://www.ithome.com/',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_14',
+      channel: 'society',
+      title: '气象部门发布新一轮冷空气降温与雨雪出行提示，多地启动供暖保障巡检',
+      summary: '北方与中东部地区昼夜温差加大，提醒市民关注实时气温变化，合理增减衣物并注意道路湿滑。',
+      source: '中新网社会',
       time: '11:20',
-      url: '',
+      url: 'https://www.chinanews.com.cn/sh/',
       bookmarked: false
     },
     {
-      id: 'nw_7',
-      channel: 'finance',
-      title: '全球中小企业数字化效率工具支出持续增长，自动化复盘成焦点',
-      summary: '最新行业调研显示，精简工作流、减少上下文切换与沉淀可复用知识库，对团队产出的边际提升最为显著。',
-      source: '商业财经内参',
-      time: '11:45',
-      url: '',
-      bookmarked: false
-    },
-    {
-      id: 'nw_8',
-      channel: 'finance',
-      title: '跨境即时结算与绿色供应链金融迎来新一轮基础设施升级',
-      summary: '多国央行与清算机构发布互操作技术路线图，中小外贸企业结算周期有望从数日压缩至分钟级。',
-      source: '全球金融评论',
-      time: '12:10',
-      url: '',
-      bookmarked: false
-    },
-    {
-      id: 'nw_9',
+      id: 'cn_def_15',
       channel: 'life',
-      title: '神经科学新发现：25 分钟高专注配 5 分钟离线走动最利于记忆巩固',
-      summary: '实验表明，短休期间远离信息流屏幕、进行轻度远眺或拉伸，可使下一阶段工作记忆保持率提升近 24%。',
-      source: '科学生活志',
-      time: '12:30',
-      url: '',
+      title: '城市慢跑与轻户外运动热度攀升，多地体育公园完善夜间照明步道',
+      summary: '结合智能手环心率监测与科学拉伸，每周三次中等强度有氧运动对缓解职场疲劳效果显著。',
+      source: '中新网文化',
+      time: '11:35',
+      url: 'https://www.chinanews.com.cn/cul/',
       bookmarked: false
     },
     {
-      id: 'nw_10',
+      id: 'cn_def_16',
+      channel: 'politics',
+      title: '市场监管总局加强平台算法透明与消费者权益保护专项治理',
+      summary: '重点规范大数据杀熟、自动续费提醒与生鲜外卖明码标价，营造公平放心的网络消费环境。',
+      source: '澎湃新闻',
+      time: '11:50',
+      url: 'https://www.thepaper.cn/',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_17',
+      channel: 'finance',
+      title: '国内黄金消费与积存金配置热度分化，理性定投成为理财机构共识',
+      summary: '业内人士建议普通投资者避免高位情绪化追涨，结合家庭现金流做好多元化资产配置。',
+      source: '中新网财经',
+      time: '12:05',
+      url: 'https://www.chinanews.com.cn/cj/',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_18',
+      channel: 'tech',
+      title: '国产开源芯片生态与 RISC-V 开发者社区发布新一代开发板与工具链',
+      summary: '高校实验室与硬件极客可低成本开展嵌入式与边缘 AI 推理原型验证，加速软硬件自主创新。',
+      source: '36氪',
+      time: '12:20',
+      url: 'https://36kr.com/',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_19',
+      channel: 'society',
+      title: '多地推出青年人才驿站与租房提取公积金按月直付新政',
+      summary: '应届毕业生及跨城求职者可享受短期免费住宿与租房流程线上化服务，降低安居成本。',
+      source: '中新网社会',
+      time: '12:35',
+      url: 'https://www.chinanews.com.cn/sh/',
+      bookmarked: false
+    },
+    {
+      id: 'cn_def_20',
       channel: 'life',
-      title: '秋冬室内光照节律指南：如何通过自然光与色温调节提升日间精力',
-      summary: '晨间接受 15 分钟自然日光、日间采用高显色柔和白昼界面、晚间切换暗夜模式，有助于稳定昼夜节律与睡眠质量。',
-      source: '健康与效率',
+      title: '冬季饮食与作息调养建议：保持规律饮水与日间自然光照节律',
+      summary: '营养与睡眠研究指出，上午补充温水、午后适度远眺并减少睡前蓝光刺激，有助于稳定日间专注力。',
+      source: '少数派',
       time: '12:50',
-      url: '',
+      url: 'https://sspai.com/',
       bookmarked: false
     }
   ];
@@ -124,47 +232,46 @@
     return DEFAULT_NEWS.map(function (n) { return Object.assign({}, n); });
   }
 
-  // Keyless CORS-friendly live fetch from Hacker News Top Stories (Tech)
-  function fetchLiveTechNews() {
-    var topUrl = 'https://hacker-news.firebaseio.com/v0/topstories.json';
-    return fetch(topUrl)
+  function isHttpOrigin() {
+    return window.location && (window.location.protocol === 'https:' || window.location.protocol === 'http:');
+  }
+
+  // Fetch 20 real-time China domestic news items via Cloudflare Pages Edge /api/cn-news
+  function fetchDomesticNews() {
+    if (!isHttpOrigin()) {
+      return Promise.reject(new Error('OFFLINE_PROTOCOL'));
+    }
+    return fetch('/api/cn-news', { headers: { 'Accept': 'application/json' } })
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
-      .then(function (ids) {
-        var topIds = (Array.isArray(ids) ? ids : []).slice(0, 6);
-        return Promise.all(topIds.map(function (id) {
-          return fetch('https://hacker-news.firebaseio.com/v0/item/' + id + '.json')
-            .then(function (res) { return res.json(); })
-            .catch(function () { return null; });
-        }));
-      })
-      .then(function (stories) {
-        var now = new Date();
-        var hh = now.getHours() < 10 ? '0' + now.getHours() : String(now.getHours());
-        var mm = now.getMinutes() < 10 ? '0' + now.getMinutes() : String(now.getMinutes());
-        var valid = stories.filter(function (s) { return s && s.title; }).map(function (s) {
-          return {
-            id: 'hn_' + s.id,
-            channel: 'tech',
-            title: s.title,
-            summary: '实时来自 Hacker News 热门榜（热度 ' + (s.score || 0) + ' · ' + (s.descendants || 0) + ' 条讨论），点击外链或加入今日待办深入阅读。',
-            source: 'Hacker News 实时源',
-            time: hh + ':' + mm,
-            url: s.url || ('https://news.ycombinator.com/item?id=' + s.id),
-            bookmarked: false,
-            isLive: true
-          };
+      .then(function (data) {
+        if (!data || !data.ok || !Array.isArray(data.items) || !data.items.length) {
+          throw new Error('EMPTY_FEED');
+        }
+        var items = data.items.map(function (item) {
+          return Object.assign({}, item, {
+            channel: normalizeChannel(item.channel)
+          });
         });
-        if (!valid.length) throw new Error('empty');
-        return valid;
+        return {
+          items: items,
+          sources: Array.isArray(data.sources) ? data.sources : [],
+          updatedAt: data.updatedAt || Date.now()
+        };
       });
   }
 
   window.Aether.News = {
     CHANNELS: CHANNELS,
+    DISPLAY_LIMIT: 20,
+    normalizeChannel: normalizeChannel,
     createDefaultNews: createDefaultNews,
-    fetchLiveTechNews: fetchLiveTechNews
+    fetchDomesticNews: fetchDomesticNews,
+    // Keep legacy alias for backward compatibility
+    fetchLiveTechNews: function () {
+      return fetchDomesticNews().then(function (res) { return res.items; });
+    }
   };
 })();

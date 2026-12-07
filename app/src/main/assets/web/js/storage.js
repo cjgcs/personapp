@@ -658,11 +658,25 @@
     if (parsed.settings.weatherCity && typeof parsed.settings.weatherCity !== 'object') {
       parsed.settings.weatherCity = null;
     }
-    if (!Array.isArray(parsed.news) || parsed.news.length === 0) {
+    var isLegacyNewsOnly = Array.isArray(parsed.news) && parsed.news.length > 0 && parsed.news.every(function (n) {
+      return n && typeof n.id === 'string' && (/^nw_\d+$/.test(n.id) || /^hn_\d+$/.test(n.id)) && !n.url;
+    });
+    if (!Array.isArray(parsed.news) || parsed.news.length === 0 || isLegacyNewsOnly) {
       parsed.news = defaultNewsList();
+    } else if (window.Aether.News && window.Aether.News.normalizeChannel) {
+      parsed.news.forEach(function (n) {
+        if (n && n.channel) n.channel = window.Aether.News.normalizeChannel(n.channel);
+      });
     }
-    if (!Array.isArray(parsed.worldEvents) || parsed.worldEvents.length === 0) {
+    var isLegacyEventsOnly = Array.isArray(parsed.worldEvents) && parsed.worldEvents.length > 0 && parsed.worldEvents.every(function (ev) {
+      return ev && typeof ev.id === 'string' && /^ev_\d+$/.test(ev.id) && !ev.url && !ev.advice;
+    });
+    if (!Array.isArray(parsed.worldEvents) || parsed.worldEvents.length === 0 || isLegacyEventsOnly) {
       parsed.worldEvents = defaultWorldEventsList();
+    } else if (window.Aether.World && window.Aether.World.generateAdvice) {
+      parsed.worldEvents.forEach(function (ev) {
+        if (ev && !ev.advice) ev.advice = window.Aether.World.generateAdvice(ev);
+      });
     }
     if (!parsed.food || typeof parsed.food !== 'object') {
       parsed.food = defaultFoodState();

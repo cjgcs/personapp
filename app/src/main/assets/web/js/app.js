@@ -427,6 +427,7 @@
     dom.worldCountBadge = $('world-count-badge');
     dom.eventSpotlight = $('event-spotlight');
     dom.worldEventList = $('world-event-list');
+    dom.btnRefreshWorld = $('btn-refresh-world');
     dom.btnOpenAddEvent = $('btn-open-add-event');
     dom.addEventDialog = $('add-event-dialog');
     dom.formAddEvent = $('form-add-event');
@@ -439,8 +440,10 @@
     dom.evInLat = $('ev-in-lat');
     dom.evInLng = $('ev-in-lng');
     dom.evInSummary = $('ev-in-summary');
+    dom.evInAdvice = $('ev-in-advice');
+    dom.evInUrl = $('ev-in-url');
 
-    // View 3: News
+    // View 3: Domestic Daily News & Unified Detail Modal
     dom.newsSearch = $('news-search');
     dom.btnRefreshNews = $('btn-refresh-news');
     dom.btnOpenAddNews = $('btn-open-add-news');
@@ -455,6 +458,12 @@
     dom.nwInSource = $('nw-in-source');
     dom.nwInSummary = $('nw-in-summary');
     dom.nwInUrl = $('nw-in-url');
+
+    dom.newsDetailDialog = $('news-detail-dialog');
+    dom.newsDetailBadge = $('news-detail-badge');
+    dom.newsDetailTitle = $('news-detail-title');
+    dom.newsDetailBody = $('news-detail-body');
+    dom.btnCloseNewsDetail = $('btn-close-news-detail');
 
     // View 4: Old Almanac + Hourly + History
     dom.almYm = $('alm-ym');
@@ -990,11 +999,13 @@
     events.slice(0, 3).forEach(function (ev) {
       var li = document.createElement('li');
       li.className = 'cover-ev-row';
+      var adv = World.generateAdvice ? World.generateAdvice(ev) : (ev.advice || '');
       li.innerHTML =
         '<span class="cover-ev-dot" style="background:' + World.getCategoryColor(ev.category) + '"></span>' +
         '<div class="cover-ev-text">' +
-          '<div class="cover-ev-loc">' + Markdown.escapeHtml(ev.location) + '</div>' +
+          '<div class="cover-ev-loc">' + Markdown.escapeHtml(ev.location) + (ev.source ? (' · ' + Markdown.escapeHtml(ev.source)) : '') + '</div>' +
           '<div class="cover-ev-title">' + Markdown.escapeHtml(ev.title) + '</div>' +
+          (adv ? '<div class="cover-ev-advice">💡 ' + Markdown.escapeHtml(adv) + '</div>' : '') +
         '</div>';
       li.addEventListener('click', function (e) {
         e.stopPropagation();
@@ -1003,13 +1014,14 @@
       dom.coverEventList.appendChild(li);
     });
 
-    // Bento 3: Top 4 Multi-Color News (prefer 4 distinct Google channels for rich color balance)
+    // Bento 3: Top 4 China Domestic News (clicking opens detail modal with website link)
     var newsList = store.news || [];
     var coverNews = [];
     var seenCh = {};
     newsList.forEach(function (n) {
-      if (coverNews.length < 4 && !seenCh[n.channel]) {
-        seenCh[n.channel] = true;
+      var ch = News.normalizeChannel ? News.normalizeChannel(n.channel) : n.channel;
+      if (coverNews.length < 4 && !seenCh[ch]) {
+        seenCh[ch] = true;
         coverNews.push(n);
       }
     });
@@ -1020,13 +1032,18 @@
     }
     dom.coverNewsList.innerHTML = '';
     coverNews.forEach(function (n) {
-      var chInfo = News.CHANNELS[n.channel] || News.CHANNELS.tech;
+      var ch = News.normalizeChannel ? News.normalizeChannel(n.channel) : (n.channel || 'politics');
+      var chInfo = News.CHANNELS[ch] || News.CHANNELS.politics;
       var card = document.createElement('div');
       card.className = 'cover-nw-item';
-      card.dataset.ch = n.channel || 'tech';
+      card.dataset.ch = ch;
       card.innerHTML =
         '<div class="cover-nw-meta"><span>' + Markdown.escapeHtml(chInfo.label) + '</span><span class="mono">' + Markdown.escapeHtml(n.time || '') + '</span></div>' +
         '<div class="cover-nw-title">' + Markdown.escapeHtml(n.title) + '</div>';
+      card.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openNewsDetailModal(n, 'domestic');
+      });
       dom.coverNewsList.appendChild(card);
     });
 
@@ -1608,6 +1625,206 @@
     });
   }
 
+  function extractDomain(url) {
+    if (!url) return '';
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch (e) {
+      return url;
+    }
+  }
+
+  function openNewsDetailModal(item, mode) {
+    if (!item || !dom.newsDetailDialog || !dom.newsDetailBody) return;
+    var isGlobal = mode === 'global';
+    var badgeText = '';
+    var badgeStyle = '';
+    if (isGlobal) {
+      var catInfo = World.EVENT_CATEGORIES[item.category] || World.EVENT_CATEGORIES.geopolitics;
+      badgeText = '全球新闻 · ' + catInfo.label;
+      badgeStyle = 'background:' + World.getCategoryColor(item.category) + ';color:#fff';
+    } else {
+      var ch = News.normalizeChannel ? News.normalizeChannel(item.channel) : (item.channel || 'politics');
+      var chInfo = News.CHANNELS[ch] || News.CHANNELS.politics;
+      badgeText = '中国国内新闻 · ' + chInfo.label;
+      badgeStyle = '';
+    }
+
+    dom.newsDetailBadge.textContent = badgeText;
+    dom.newsDetailBadge.setAttribute('style', badgeStyle);
+    dom.newsDetailTitle.textContent = isGlobal ? '全球新闻详情、建议与原文链接' : '国内新闻详情与对应网站链接';
+
+    var safeUrl = (item.url && /^https?:\/\//i.test(item.url)) ? item.url : '';
+    var domain = extractDomain(safeUrl);
+    var adviceText = isGlobal ? (World.generateAdvice ? World.generateAdvice(item) : (item.advice || '')) : '';
+
+    var metaParts = [];
+    if (isGlobal && item.location) metaParts.push('📍 ' + item.location);
+    if (item.source) metaParts.push('来源：' + item.source);
+    if (item.time) metaParts.push(item.time);
+    if (isGlobal && item.impact) metaParts.push('影响度：' + item.impact);
+
+    var html =
+      '<div class="news-detail-meta mono">' + Markdown.escapeHtml(metaParts.join(' · ')) + '</div>' +
+      '<h2 class="news-detail-headline">' + Markdown.escapeHtml(item.title || '') + '</h2>' +
+      '<p class="news-detail-summary">' + Markdown.escapeHtml(item.summary || '暂无摘要，请点击下方对应网站链接查看完整正文。') + '</p>';
+
+    if (isGlobal && adviceText) {
+      html +=
+        '<div class="world-advice-box">' +
+          '<div class="world-advice-label">💡 关注与应对建议' + (item.adviceByAI ? ' <span class="advice-ai-tag">AI</span>' : '') + '</div>' +
+          '<div class="world-advice-text">' + Markdown.escapeHtml(adviceText) + '</div>' +
+        '</div>';
+    }
+
+    if (safeUrl) {
+      html +=
+        '<div class="news-url-box">' +
+          '<div class="news-url-head">' +
+            '<span class="news-url-label">🌐 对应网站链接' + (domain ? (' · ' + Markdown.escapeHtml(domain)) : '') + '</span>' +
+            '<button type="button" class="btn-ghost btn-xs" id="btn-nd-copy-url">📋 复制链接</button>' +
+          '</div>' +
+          '<a class="news-url-link mono" href="' + Markdown.escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">' +
+            Markdown.escapeHtml(safeUrl) + ' ↗' +
+          '</a>' +
+        '</div>';
+    } else {
+      html += '<div class="news-url-box news-url-empty">暂无原文链接（手动收录条目未填写网址）</div>';
+    }
+
+    html +=
+      '<div class="news-detail-actions">' +
+        (safeUrl ? '<a class="btn-primary btn-sm" href="' + Markdown.escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">🌐 直接打开原文网站 ↗</a>' : '') +
+        '<button type="button" class="btn-secondary btn-sm" id="btn-nd-star">' + (item.bookmarked ? '★ 已收藏' : '☆ 收藏') + '</button>' +
+        '<button type="button" class="btn-secondary btn-sm" id="btn-nd-todo">+ 加入待办</button>' +
+        '<button type="button" class="btn-secondary btn-sm" id="btn-nd-note">✎ 摘录复盘</button>' +
+      '</div>';
+
+    dom.newsDetailBody.innerHTML = html;
+
+    var copyBtn = $('btn-nd-copy-url');
+    if (copyBtn && safeUrl) {
+      copyBtn.addEventListener('click', function () {
+        copyToClipboard(safeUrl, '已复制对应网站链接');
+      });
+    }
+    var starBtn = $('btn-nd-star');
+    if (starBtn) {
+      starBtn.addEventListener('click', function () {
+        item.bookmarked = !item.bookmarked;
+        persist();
+        starBtn.textContent = item.bookmarked ? '★ 已收藏' : '☆ 收藏';
+        if (isGlobal) renderWorldSidebar(); else renderNewsView();
+        renderCover();
+        renderMarkdown();
+        showToast(item.bookmarked ? '已收藏并纳入每日简报' : '已取消收藏', 'success');
+      });
+    }
+    var todoBtn = $('btn-nd-todo');
+    if (todoBtn) {
+      todoBtn.addEventListener('click', function () {
+        addTaskToToday((isGlobal ? '[全球新闻] ' : '[国内新闻] ') + item.title, 'P1');
+        showToast('已加入今日待办清单', 'success');
+      });
+    }
+    var noteBtn = $('btn-nd-note');
+    if (noteBtn) {
+      noteBtn.addEventListener('click', function () {
+        var line = isGlobal
+          ? ('- [全球新闻 · ' + (item.location || '国际') + '] ' + item.title + (adviceText ? ('｜建议：' + adviceText) : '') + (safeUrl ? (' (' + safeUrl + ')') : ''))
+          : ('- [国内新闻 · ' + (item.source || '要闻') + '] ' + item.title + (safeUrl ? (' (' + safeUrl + ')') : ''));
+        appendToTodayNotes(line);
+        showToast('已摘录到今日复盘备注', 'success');
+      });
+    }
+
+    if (!dom.newsDetailDialog.open) {
+      dom.newsDetailDialog.showModal();
+    }
+  }
+
+  function mergeFreshFeed(existingList, freshItems, isLivePrefixRe, limit) {
+    var bookmarkedOrManual = (existingList || []).filter(function (it) {
+      if (!it) return false;
+      if (it.bookmarked) return true;
+      var idStr = String(it.id || '');
+      return !isLivePrefixRe.test(idStr) && !it.isLive;
+    });
+    var seenKeys = {};
+    var merged = [];
+    function titleKey(t) { return String(t || '').trim().toLowerCase().slice(0, 20); }
+
+    (freshItems || []).forEach(function (it) {
+      var k = titleKey(it.title);
+      if (!k || seenKeys[k]) return;
+      seenKeys[k] = true;
+      // Preserve bookmark state if user already bookmarked this exact item
+      var prev = bookmarkedOrManual.find(function (b) { return b.id === it.id || titleKey(b.title) === k; });
+      if (prev && prev.bookmarked) it.bookmarked = true;
+      merged.push(it);
+    });
+    bookmarkedOrManual.forEach(function (it) {
+      var k = titleKey(it.title);
+      if (!k || seenKeys[k]) return;
+      seenKeys[k] = true;
+      merged.push(it);
+    });
+    return limit ? merged.slice(0, Math.max(limit, bookmarkedOrManual.length + freshItems.length)) : merged;
+  }
+
+  function refreshDomesticNews(isManual) {
+    if (!News || !News.fetchDomesticNews) return Promise.resolve();
+    if (dom.btnRefreshNews) dom.btnRefreshNews.disabled = true;
+    if (isManual && dom.newsStatusText) {
+      dom.newsStatusText.textContent = '正在从澎湃、中新网、36氪、IT之家等国内源拉取最新 20 条新闻...';
+    }
+    return News.fetchDomesticNews().then(function (res) {
+      store.news = mergeFreshFeed(store.news, res.items, /^(cn_|nw_|hn_)/, 30);
+      try { localStorage.setItem('aether_cn_news_last_ts', String(Date.now())); } catch (e) {}
+      persist();
+      renderNewsView();
+      renderCover();
+      renderBriefStrip();
+      if (isManual) {
+        var srcTxt = res.sources.length ? ('（来源：' + res.sources.slice(0, 4).join(' / ') + ' 等）') : '';
+        showToast('已更新 ' + res.items.length + ' 条国内每日新闻' + srcTxt, 'success');
+      }
+    }).catch(function () {
+      renderNewsView();
+      if (isManual) {
+        showToast('当前离线或国内新闻接口暂不可用，继续展示本地 20 条国内资讯', 'warn');
+      }
+    }).finally(function () {
+      if (dom.btnRefreshNews) dom.btnRefreshNews.disabled = false;
+    });
+  }
+
+  function refreshGlobalNews(isManual) {
+    if (!World || !World.fetchGlobalNews) return Promise.resolve();
+    if (dom.btnRefreshWorld) dom.btnRefreshWorld.disabled = true;
+    return World.fetchGlobalNews().then(function (res) {
+      store.worldEvents = mergeFreshFeed(store.worldEvents, res.items, /^(gn_|ev_)/, 24);
+      if (store.worldEvents.length && (!selectedEventId || /^(gn_def_|ev_)/.test(String(selectedEventId)) || !store.worldEvents.some(function (e) { return e.id === selectedEventId; }))) {
+        selectedEventId = store.worldEvents[0].id;
+      }
+      try { localStorage.setItem('aether_global_news_last_ts', String(Date.now())); } catch (e) {}
+      persist();
+      renderWorldView();
+      renderCover();
+      renderBriefStrip();
+      if (isManual) {
+        showToast('已更新 ' + res.items.length + ' 条全球新闻与应对建议', 'success');
+      }
+    }).catch(function () {
+      renderWorldView();
+      if (isManual) {
+        showToast('当前离线或全球新闻接口暂不可用，继续展示本地全球新闻与建议', 'warn');
+      }
+    }).finally(function () {
+      if (dom.btnRefreshWorld) dom.btnRefreshWorld.disabled = false;
+    });
+  }
+
   function renderWorldSidebar() {
     var allEvents = store.worldEvents || [];
     dom.worldCountBadge.textContent = String(allEvents.length);
@@ -1618,28 +1835,51 @@
     if (selected) selectedEventId = selected.id;
 
     if (!selected) {
-      dom.eventSpotlight.innerHTML = '<p class="md-muted">暂无全球事件，点击右上角「+ 录入事件」添加。</p>';
+      dom.eventSpotlight.innerHTML = '<p class="md-muted">暂无全球新闻，点击右上角「↻ 刷新全球新闻」或「+ 录入新闻」。</p>';
     } else {
-      var catInfo = World.EVENT_CATEGORIES[selected.category] || World.EVENT_CATEGORIES.tech;
+      var catInfo = World.EVENT_CATEGORIES[selected.category] || World.EVENT_CATEGORIES.geopolitics;
       var latStr = selected.lat >= 0 ? selected.lat.toFixed(2) + '°N' : Math.abs(selected.lat).toFixed(2) + '°S';
       var lngStr = selected.lng >= 0 ? selected.lng.toFixed(2) + '°E' : Math.abs(selected.lng).toFixed(2) + '°W';
       var curLayer = worldViewport ? worldViewport.getLayer() : 'globe';
+      var adviceText = World.generateAdvice ? World.generateAdvice(selected) : (selected.advice || '');
+      var safeUrl = (selected.url && /^https?:\/\//i.test(selected.url)) ? selected.url : '';
+      var domain = extractDomain(safeUrl);
 
       dom.eventSpotlight.innerHTML =
         '<div class="spot-top"><div class="spot-meta">' +
           '<span class="panel-badge" style="background:' + World.getCategoryColor(selected.category) + ';color:#fff">' + Markdown.escapeHtml(catInfo.label) + '</span>' +
           '<span class="spot-coord mono">' + Markdown.escapeHtml(selected.location) + ' · ' + latStr + ', ' + lngStr + '</span>' +
+          (selected.source ? '<span class="spot-source">' + Markdown.escapeHtml(selected.source) + '</span>' : '') +
           '<span class="spot-impact">影响：' + Markdown.escapeHtml(selected.impact || '中') + '</span>' +
         '</div></div>' +
         '<div class="spot-title">' + Markdown.escapeHtml(selected.title) + '</div>' +
         '<div class="spot-desc">' + Markdown.escapeHtml(selected.summary) + '</div>' +
+        (adviceText
+          ? '<div class="world-advice-box"><div class="world-advice-label">💡 应对与关注建议' + (selected.adviceByAI ? ' <span class="advice-ai-tag">AI</span>' : '') + '</div><div class="world-advice-text">' + Markdown.escapeHtml(adviceText) + '</div></div>'
+          : '') +
+        (safeUrl
+          ? '<div class="news-url-box spot-url-box">' +
+              '<div class="news-url-head">' +
+                '<span class="news-url-label">🌐 对应网站' + (domain ? (' · ' + Markdown.escapeHtml(domain)) : '') + '</span>' +
+                '<button type="button" class="btn-ghost btn-xs" id="btn-spot-copy-url">📋 复制</button>' +
+              '</div>' +
+              '<a class="news-url-link mono" href="' + Markdown.escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">' + Markdown.escapeHtml(safeUrl) + ' ↗</a>' +
+            '</div>'
+          : '') +
         '<div class="spot-actions">' +
-          '<button type="button" class="btn-primary btn-xs" id="btn-spot-switch-layer">' + (curLayer === 'globe' ? '🗺️ 跳转 2D 平面地图定位' : '🌐 返回 3D 地球总览') + '</button>' +
+          (safeUrl ? '<a class="btn-primary btn-xs" href="' + Markdown.escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">🌐 打开原文 ↗</a>' : '') +
+          '<button type="button" class="btn-secondary btn-xs" id="btn-spot-switch-layer">' + (curLayer === 'globe' ? '🗺️ 2D 地图定位' : '🌐 3D 地球总览') + '</button>' +
           '<button type="button" class="btn-secondary btn-xs" id="btn-spot-star">' + (selected.bookmarked ? '★ 已纳入简报' : '☆ 纳入简报') + '</button>' +
           '<button type="button" class="btn-secondary btn-xs" id="btn-spot-note">✎ 摘录复盘</button>' +
           '<button type="button" class="btn-ghost btn-xs" id="btn-spot-del">删除</button>' +
         '</div>';
 
+      var spotCopyBtn = $('btn-spot-copy-url');
+      if (spotCopyBtn && safeUrl) {
+        spotCopyBtn.addEventListener('click', function () {
+          copyToClipboard(safeUrl, '已复制全球新闻原文链接');
+        });
+      }
       $('btn-spot-switch-layer').addEventListener('click', function () {
         if (!worldViewport) return;
         if (worldViewport.getLayer() === 'globe') {
@@ -1655,7 +1895,7 @@
         showToast(selected.bookmarked ? '已纳入每日 Markdown 简报附注' : '已取消简报标记', 'success');
       });
       $('btn-spot-note').addEventListener('click', function () {
-        appendToTodayNotes('- [全球事件 · ' + selected.location + '] ' + selected.title + '：' + selected.summary);
+        appendToTodayNotes('- [全球新闻 · ' + selected.location + '] ' + selected.title + (adviceText ? ('｜建议：' + adviceText) : '') + (safeUrl ? (' (' + safeUrl + ')') : ''));
         showToast('已摘录到今日复盘备注', 'success');
       });
       $('btn-spot-del').addEventListener('click', function () {
@@ -1670,18 +1910,27 @@
       var li = document.createElement('li');
       li.className = 'event-row' + (ev.id === selectedEventId ? ' selected' : '');
       var color = World.getCategoryColor(ev.category);
-      var latS = ev.lat >= 0 ? ev.lat.toFixed(1) + '°N' : Math.abs(ev.lat).toFixed(1) + '°S';
-      var lngS = ev.lng >= 0 ? ev.lng.toFixed(1) + '°E' : Math.abs(ev.lng).toFixed(1) + '°W';
+      var advicePreview = World.generateAdvice ? World.generateAdvice(ev) : (ev.advice || '');
+      var hasUrl = ev.url && /^https?:\/\//i.test(ev.url);
       li.innerHTML =
         '<span class="event-num" style="background:' + color + '">' + (idx + 1) + '</span>' +
         '<div class="event-row-body">' +
-          '<div class="event-row-head"><span class="event-loc">' + Markdown.escapeHtml(ev.location) + (ev.bookmarked ? ' ★' : '') + '</span><span class="event-time mono">' + Markdown.escapeHtml(ev.time || '') + '</span></div>' +
+          '<div class="event-row-head"><span class="event-loc">' + Markdown.escapeHtml(ev.location) + (ev.source ? (' · ' + Markdown.escapeHtml(ev.source)) : '') + (ev.bookmarked ? ' ★' : '') + '</span><span class="event-time mono">' + Markdown.escapeHtml(ev.time || '') + '</span></div>' +
           '<div class="event-row-title">' + Markdown.escapeHtml(ev.title) + '</div>' +
-          '<div class="event-row-coord mono">' + latS + ' · ' + lngS + ' · 点击进入 2D 定位</div>' +
+          (advicePreview ? '<div class="event-row-advice">💡 ' + Markdown.escapeHtml(advicePreview) + '</div>' : '') +
+          '<div class="event-row-foot">' +
+            '<span class="event-row-coord mono">' + (hasUrl ? ('🔗 ' + Markdown.escapeHtml(extractDomain(ev.url))) : '点击定位地图') + '</span>' +
+            '<button type="button" class="btn-ghost btn-xs event-open-detail" data-act="detail">详情与链接 ↗</button>' +
+          '</div>' +
         '</div>';
+      li.querySelector('[data-act="detail"]').addEventListener('click', function (e) {
+        e.stopPropagation();
+        selectedEventId = ev.id;
+        renderWorldSidebar();
+        openNewsDetailModal(ev, 'global');
+      });
       li.addEventListener('click', function () {
         selectedEventId = ev.id;
-        // Clicking any event in the list jumps directly into Layer 2 2D Flat Map centered on its region!
         if (worldViewport) worldViewport.jumpTo2DForEvent(ev);
         renderWorldSidebar();
       });
@@ -1695,49 +1944,82 @@
   }
 
   /* ========================================================================
-     VIEW 3: Daily News
+     VIEW 3: China Domestic Daily News (20 Items + Click to View Website URL)
      ======================================================================== */
 
   function renderNewsView() {
     var list = store.news || [];
     var kw = newsSearch.trim().toLowerCase();
     var filtered = list.filter(function (item) {
+      var ch = News.normalizeChannel ? News.normalizeChannel(item.channel) : item.channel;
       if (newsChannel === 'bookmarked' && !item.bookmarked) return false;
-      if (newsChannel !== 'all' && newsChannel !== 'bookmarked' && item.channel !== newsChannel) return false;
-      if (kw && (item.title + ' ' + item.summary + ' ' + item.source).toLowerCase().indexOf(kw) === -1) return false;
+      if (newsChannel !== 'all' && newsChannel !== 'bookmarked' && ch !== newsChannel) return false;
+      if (kw && ((item.title || '') + ' ' + (item.summary || '') + ' ' + (item.source || '')).toLowerCase().indexOf(kw) === -1) return false;
       return true;
     });
 
-    dom.newsStatusText.textContent = '共 ' + list.length + ' 条资讯，当前显示 ' + filtered.length + ' 条（支持一键加入今日待办或摘录进复盘）';
+    var limit = (News && News.DISPLAY_LIMIT) || 20;
+    var visible = (newsChannel === 'all' && !kw) ? filtered.slice(0, limit) : filtered;
+
+    dom.newsStatusText.textContent = '中国国内每日新闻 · 当前展示 ' + visible.length + ' 条（点击任意新闻卡片查看对应网站链接并跳转）';
     dom.newsGrid.innerHTML = '';
-    if (!filtered.length) {
-      dom.newsGrid.innerHTML = '<div class="todo-empty" style="grid-column:1/-1"><span class="mono">NO NEWS</span>当前筛选或搜索条件下暂无资讯</div>';
+    if (!visible.length) {
+      dom.newsGrid.innerHTML = '<div class="todo-empty" style="grid-column:1/-1"><span class="mono">NO NEWS</span>当前筛选或搜索条件下暂无国内新闻</div>';
       return;
     }
 
-    filtered.forEach(function (item) {
-      var chInfo = News.CHANNELS[item.channel] || News.CHANNELS.tech;
+    visible.forEach(function (item, idx) {
+      var ch = News.normalizeChannel ? News.normalizeChannel(item.channel) : (item.channel || 'politics');
+      var chInfo = News.CHANNELS[ch] || News.CHANNELS.politics;
+      var safeUrl = (item.url && /^https?:\/\//i.test(item.url)) ? item.url : '';
+      var domain = extractDomain(safeUrl);
+      var rankStr = idx + 1 < 10 ? ('0' + (idx + 1)) : String(idx + 1);
+
       var card = document.createElement('article');
-      card.className = 'news-card'; card.dataset.ch = item.channel || 'tech';
+      card.className = 'news-card news-card-clickable';
+      card.dataset.ch = ch;
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
       card.innerHTML =
-        '<div class="news-card-head"><span class="news-ch-tag">' + Markdown.escapeHtml(chInfo.label) + '</span><span class="news-meta mono">' + Markdown.escapeHtml(item.source || '') + ' · ' + Markdown.escapeHtml(item.time || '') + '</span></div>' +
+        '<div class="news-card-head">' +
+          '<div class="news-head-left"><span class="news-rank-badge mono">' + rankStr + '</span><span class="news-ch-tag">' + Markdown.escapeHtml(chInfo.label) + '</span></div>' +
+          '<span class="news-meta mono">' + Markdown.escapeHtml(item.source || '') + ' · ' + Markdown.escapeHtml(item.time || '') + '</span>' +
+        '</div>' +
         '<h3 class="news-title">' + Markdown.escapeHtml(item.title) + '</h3>' +
         '<p class="news-summary">' + Markdown.escapeHtml(item.summary) + '</p>' +
         '<div class="news-card-footer"><div class="news-act-group">' +
           '<button type="button" class="news-act' + (item.bookmarked ? ' starred' : '') + '" data-act="star">' + (item.bookmarked ? '★ 已收藏' : '☆ 收藏') + '</button>' +
-          '<button type="button" class="news-act" data-act="todo">+ 加入待办</button>' +
-          '<button type="button" class="news-act" data-act="note">✎ 摘录复盘</button>' +
-        '</div>' + (item.url ? '<a class="news-act" href="' + Markdown.escapeHtml(item.url) + '" target="_blank" rel="noopener noreferrer">原文 ↗</a>' : '') + '</div>';
+          '<button type="button" class="news-act" data-act="todo">+ 待办</button>' +
+          '<button type="button" class="news-act" data-act="note">✎ 复盘</button>' +
+        '</div>' +
+        '<button type="button" class="news-act news-act-link" data-act="detail">' + (domain ? ('🔗 ' + Markdown.escapeHtml(domain)) : '查看链接 ↗') + '</button>' +
+        '</div>';
 
-      card.querySelector('[data-act="star"]').addEventListener('click', function () {
-        item.bookmarked = !item.bookmarked; persist(); renderNewsView(); renderMarkdown();
+      card.addEventListener('click', function () {
+        openNewsDetailModal(item, 'domestic');
+      });
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openNewsDetailModal(item, 'domestic');
+        }
+      });
+      card.querySelector('[data-act="detail"]').addEventListener('click', function (e) {
+        e.stopPropagation();
+        openNewsDetailModal(item, 'domestic');
+      });
+      card.querySelector('[data-act="star"]').addEventListener('click', function (e) {
+        e.stopPropagation();
+        item.bookmarked = !item.bookmarked; persist(); renderNewsView(); renderCover(); renderMarkdown();
         showToast(item.bookmarked ? '已收藏，同步纳入每日 Markdown 简报' : '已取消收藏');
       });
-      card.querySelector('[data-act="todo"]').addEventListener('click', function () {
-        addTaskToToday('[资讯] ' + item.title, 'P1'); showToast('已加入今日待办清单', 'success');
+      card.querySelector('[data-act="todo"]').addEventListener('click', function (e) {
+        e.stopPropagation();
+        addTaskToToday('[国内新闻] ' + item.title, 'P1'); showToast('已加入今日待办清单', 'success');
       });
-      card.querySelector('[data-act="note"]').addEventListener('click', function () {
-        appendToTodayNotes('- [资讯摘录 · ' + chInfo.label + '] ' + item.title + '：' + item.summary);
+      card.querySelector('[data-act="note"]').addEventListener('click', function (e) {
+        e.stopPropagation();
+        appendToTodayNotes('- [国内新闻 · ' + chInfo.label + '] ' + item.title + (safeUrl ? (' (' + safeUrl + ')') : ''));
         showToast('已摘录到今日复盘备注', 'success');
       });
       dom.newsGrid.appendChild(card);
@@ -4024,7 +4306,12 @@
       });
     });
 
-    // Add Event Modal
+    // Add Global News Modal & Live Refresh
+    if (dom.btnRefreshWorld) {
+      dom.btnRefreshWorld.addEventListener('click', function () {
+        refreshGlobalNews(true);
+      });
+    }
     dom.btnOpenAddEvent.addEventListener('click', function () { dom.addEventDialog.showModal(); });
     dom.btnCloseAddEvent.addEventListener('click', function () { dom.addEventDialog.close(); });
     dom.btnCancelAddEvent.addEventListener('click', function () { dom.addEventDialog.close(); });
@@ -4040,16 +4327,29 @@
         id: Storage.uid('ev'), title: dom.evInTitle.value.trim(), location: dom.evInLoc.value.trim(),
         region: p.region || 'global', lat: Number(dom.evInLat.value) || 0, lng: Number(dom.evInLng.value) || 0,
         category: dom.evInCat.value, impact: '高', time: '今日 ' + formatHHMM(new Date()),
-        summary: dom.evInSummary.value.trim(), bookmarked: true
+        summary: dom.evInSummary.value.trim(),
+        advice: dom.evInAdvice ? dom.evInAdvice.value.trim() : '',
+        url: dom.evInUrl ? dom.evInUrl.value.trim() : '',
+        source: '手动录入',
+        bookmarked: true
       };
+      if (!ev.advice && World.generateAdvice) ev.advice = World.generateAdvice(ev);
       store.worldEvents.unshift(ev); selectedEventId = ev.id; persist();
       dom.formAddEvent.reset(); dom.addEventDialog.close();
-      renderWorldView(); renderBriefStrip(); renderMarkdown();
+      renderWorldView(); renderCover(); renderBriefStrip(); renderMarkdown();
       if (worldViewport) worldViewport.jumpTo2DForEvent(ev);
-      showToast('已添加事件并在 2D 平面地图高亮标注', 'success');
+      showToast('已添加全球新闻并在地图高亮标注', 'success');
     });
 
-    // News Controls
+    // News Detail Modal close
+    if (dom.btnCloseNewsDetail && dom.newsDetailDialog) {
+      dom.btnCloseNewsDetail.addEventListener('click', function () { dom.newsDetailDialog.close(); });
+      dom.newsDetailDialog.addEventListener('click', function (e) {
+        if (e.target === dom.newsDetailDialog) dom.newsDetailDialog.close();
+      });
+    }
+
+    // Domestic News Controls
     document.querySelectorAll('.ch-pill').forEach(function (b) {
       b.addEventListener('click', function () {
         newsChannel = b.dataset.ch;
@@ -4059,17 +4359,7 @@
     });
     dom.newsSearch.addEventListener('input', function (e) { newsSearch = e.target.value; renderNewsView(); });
     dom.btnRefreshNews.addEventListener('click', function () {
-      dom.btnRefreshNews.disabled = true;
-      dom.newsStatusText.textContent = '正在拉取免 Key 实时科技资讯源...';
-      News.fetchLiveTechNews().then(function (liveItems) {
-        var existing = {}; store.news.forEach(function (n) { existing[n.id] = true; });
-        var added = 0;
-        liveItems.reverse().forEach(function (item) { if (!existing[item.id]) { store.news.unshift(item); added++; } });
-        persist(); renderNewsView(); renderBriefStrip();
-        showToast(added > 0 ? '成功同步 ' + added + ' 条实时科技热点' : '实时源已是最新', 'success');
-      }).catch(function () {
-        renderNewsView(); showToast('当前离线或外网受限，继续展示本地精选资讯', 'warn');
-      }).finally(function () { dom.btnRefreshNews.disabled = false; });
+      refreshDomesticNews(true);
     });
 
     dom.btnOpenAddNews.addEventListener('click', function () { dom.addNewsDialog.showModal(); });
@@ -4084,8 +4374,8 @@
         time: formatHHMM(new Date()), url: dom.nwInUrl.value.trim(), bookmarked: true
       });
       persist(); dom.formAddNews.reset(); dom.addNewsDialog.close();
-      renderNewsView(); renderBriefStrip(); renderMarkdown();
-      showToast('已收录到每日新闻并自动收藏', 'success');
+      renderNewsView(); renderCover(); renderBriefStrip(); renderMarkdown();
+      showToast('已收录到国内每日新闻并自动收藏', 'success');
     });
 
     // Almanac Hourly Switch & History Controls
@@ -4473,7 +4763,7 @@
     document.addEventListener('keydown', function (e) {
       var tag = document.activeElement && document.activeElement.tagName;
       var isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-      var anyModalOpen = dom.settingsDialog.open || dom.addEventDialog.open || dom.addNewsDialog.open || dom.addFoodDialog.open || dom.todoModal.open || dom.remAlertDialog.open || (dom.addHabitDialog && dom.addHabitDialog.open) || (dom.addCdDialog && dom.addCdDialog.open) || (dom.incEntryDialog && dom.incEntryDialog.open) || (dom.incMgrDialog && dom.incMgrDialog.open) || (dom.workBellDialog && dom.workBellDialog.open);
+      var anyModalOpen = dom.settingsDialog.open || dom.addEventDialog.open || dom.addNewsDialog.open || (dom.newsDetailDialog && dom.newsDetailDialog.open) || dom.addFoodDialog.open || dom.todoModal.open || dom.remAlertDialog.open || (dom.addHabitDialog && dom.addHabitDialog.open) || (dom.addCdDialog && dom.addCdDialog.open) || (dom.incEntryDialog && dom.incEntryDialog.open) || (dom.incMgrDialog && dom.incMgrDialog.open) || (dom.workBellDialog && dom.workBellDialog.open);
       if (e.key === 'Escape') {
         if (weatherOpen) { closeWeatherPopover(); return; }
         if (!dom.hudOverlay.classList.contains('hidden')) { dom.hudOverlay.classList.add('hidden'); return; }
@@ -4504,6 +4794,25 @@
     }
   }
 
+  function maybeAutoRefreshNewsFeeds() {
+    var now = Date.now();
+    var ttl = 10 * 60 * 1000; // 10 minutes
+    var lastCn = 0;
+    var lastGl = 0;
+    try {
+      lastCn = Number(localStorage.getItem('aether_cn_news_last_ts')) || 0;
+      lastGl = Number(localStorage.getItem('aether_global_news_last_ts')) || 0;
+    } catch (e) {}
+    var hasLiveCn = (store.news || []).some(function (n) { return n && n.isLive && /^cn_/.test(String(n.id || '')); });
+    var hasLiveGl = (store.worldEvents || []).some(function (ev) { return ev && ev.isLive && /^gn_/.test(String(ev.id || '')); });
+    if (!hasLiveCn || (now - lastCn > ttl)) {
+      refreshDomesticNews(false);
+    }
+    if (!hasLiveGl || (now - lastGl > ttl)) {
+      refreshGlobalNews(false);
+    }
+  }
+
   function init() {
     cacheDom();
     applyTheme(store.settings.theme || 'light');
@@ -4519,6 +4828,7 @@
     loadHistoryForDate(selectedDate, false);
     switchView('cover');
     renderAll();
+    maybeAutoRefreshNewsFeeds();
     registerPWA();
   }
 
