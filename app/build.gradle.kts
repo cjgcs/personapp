@@ -38,8 +38,8 @@ android {
         applicationId = "com.cjgcs.aetherhub"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 5
-        versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.0.5"
+        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 6
+        versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.0.6"
 
         buildConfigField("String", "DEFAULT_BACKEND_ORIGIN", "\"https://kb.033330.xyz\"")
     }
@@ -94,6 +94,7 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.browser:browser:1.8.0")

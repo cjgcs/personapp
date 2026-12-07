@@ -30,11 +30,16 @@ final class WebViewController: UIViewController {
     private let otaQueue = DispatchQueue(label: "com.cjgcs.cja.webota", qos: .utility)
 
     private var webView: WKWebView!
+    private var splashOverlay: SplashOverlayView?
+    private var isSplashShowing: Bool = true
     private var isDarkTheme: Bool = false
     private var hasScheduledStartupOta: Bool = false
     private var loopbackRetryCount: Int = 0
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
+        if isSplashShowing {
+            return .lightContent
+        }
         return isDarkTheme ? .lightContent : .darkContent
     }
 
@@ -45,6 +50,7 @@ final class WebViewController: UIViewController {
         applyThemeAppearance(dark: isDarkTheme)
 
         setupWebView()
+        setupSplashOverlay()
         setupEdgeSwipeBackGesture()
         observeForegroundNotifications()
 
@@ -92,6 +98,38 @@ final class WebViewController: UIViewController {
         ])
 
         self.webView = wv
+    }
+
+    private func setupSplashOverlay() {
+        let overlay = SplashOverlayView(
+            onExitStart: { [weak self] in
+                guard let self = self else { return }
+                self.isSplashShowing = false
+                self.setNeedsStatusBarAppearanceUpdate()
+                self.webView.transform = CGAffineTransform(scaleX: 0.97, y: 0.97)
+                UIView.animate(
+                    withDuration: 0.42,
+                    delay: 0.0,
+                    options: [.curveEaseOut]
+                ) {
+                    self.webView.transform = .identity
+                }
+            },
+            onExitComplete: { [weak self] in
+                self?.splashOverlay?.removeFromSuperview()
+                self?.splashOverlay = nil
+            }
+        )
+        overlay.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(overlay)
+        // Edge-to-edge full screen covering Dynamic Island & Home Indicator seamlessly
+        NSLayoutConstraint.activate([
+            overlay.topAnchor.constraint(equalTo: view.topAnchor),
+            overlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            overlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            overlay.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+        self.splashOverlay = overlay
     }
 
     private func setupEdgeSwipeBackGesture() {
@@ -356,6 +394,7 @@ extension WebViewController: WKScriptMessageHandler {
             reloadApp()
 
         case "webReady":
+            splashOverlay?.markContentReady()
             notificationManager.refreshPermissionState { [weak self] state in
                 self?.dispatchNotificationPermissionToWeb(state)
             }
@@ -407,6 +446,10 @@ extension WebViewController: WKNavigationDelegate {
         }
 
         decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        splashOverlay?.markContentReady()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

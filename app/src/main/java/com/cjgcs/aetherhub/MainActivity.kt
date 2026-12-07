@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.Message
 import android.provider.Settings
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -25,6 +26,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -36,8 +38,11 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
+    private lateinit var windowRoot: FrameLayout
     private lateinit var rootContainer: FrameLayout
     private lateinit var webView: WebView
+    private var splashOverlay: SplashOverlayView? = null
+    private var isSplashShowing: Boolean = true
     private lateinit var appConfig: AppConfig
     private lateinit var webOtaManager: WebOtaManager
     private lateinit var notificationHelper: NotificationHelper
@@ -85,6 +90,8 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
+        splashScreen.setOnExitAnimationListener { provider -> provider.remove() }
         super.onCreate(savedInstanceState)
 
         appConfig = AppConfig(this)
@@ -120,10 +127,18 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
-        rootContainer = FrameLayout(this).apply {
+        windowRoot = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(0xFF02050A.toInt())
+        }
+
+        rootContainer = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
             )
             setBackgroundColor(if (isDarkTheme) COLOR_BG_DARK else COLOR_BG_LIGHT)
         }
@@ -169,7 +184,9 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
             webOtaManager = webOtaManager,
             backendOriginProvider = { appConfig.backendOrigin },
             isDarkThemeProvider = { isDarkTheme },
-            onPageReady = {}
+            onPageReady = {
+                runOnUiThread { splashOverlay?.markContentReady() }
+            }
         )
 
         webView.webViewClient = aetherWebViewClient
@@ -177,7 +194,36 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
         webView.addJavascriptInterface(AndroidJsBridge(this), "AetherAndroid")
 
         rootContainer.addView(webView)
-        setContentView(rootContainer)
+        windowRoot.addView(rootContainer)
+
+        val overlay = SplashOverlayView(
+            context = this,
+            onExitStart = {
+                isSplashShowing = false
+                applySystemBarAppearance(isDarkTheme)
+                rootContainer.scaleX = 0.97f
+                rootContainer.scaleY = 0.97f
+                rootContainer.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(420L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            },
+            onExitComplete = {
+                splashOverlay?.let { windowRoot.removeView(it) }
+                splashOverlay = null
+            }
+        ).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        splashOverlay = overlay
+        windowRoot.addView(overlay)
+
+        setContentView(windowRoot)
 
         ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, insets ->
             val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -286,7 +332,10 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
     private fun applySystemBarAppearance(dark: Boolean) {
         isDarkTheme = dark
         val bgColor = if (dark) COLOR_BG_DARK else COLOR_BG_LIGHT
-        window.decorView.setBackgroundColor(bgColor)
+        window.decorView.setBackgroundColor(if (isSplashShowing) 0xFF02050A.toInt() else bgColor)
+        if (::windowRoot.isInitialized) {
+            windowRoot.setBackgroundColor(if (isSplashShowing) 0xFF02050A.toInt() else bgColor)
+        }
         if (::rootContainer.isInitialized) {
             rootContainer.setBackgroundColor(bgColor)
         }
@@ -294,8 +343,9 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
             webView.setBackgroundColor(bgColor)
         }
         val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.isAppearanceLightStatusBars = !dark
-        controller.isAppearanceLightNavigationBars = !dark
+        val lightIcons = !isSplashShowing && !dark
+        controller.isAppearanceLightStatusBars = lightIcons
+        controller.isAppearanceLightNavigationBars = lightIcons
     }
 
     private fun dispatchNotificationPermissionToWeb(state: String) {
@@ -324,6 +374,7 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
             if (::rootContainer.isInitialized) {
                 ViewCompat.requestApplyInsets(rootContainer)
             }
+            splashOverlay?.markContentReady()
         }
     }
 
