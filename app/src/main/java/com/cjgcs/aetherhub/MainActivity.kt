@@ -33,6 +33,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -45,12 +46,17 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
     private var isSplashShowing: Boolean = true
     private lateinit var appConfig: AppConfig
     private lateinit var webOtaManager: WebOtaManager
+    private lateinit var appReleaseUpdater: AppReleaseUpdater
     private lateinit var notificationHelper: NotificationHelper
     private lateinit var fileExportHelper: FileExportHelper
     private lateinit var aetherWebViewClient: AetherWebViewClient
 
     private val otaExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val releaseExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
+    private var latestReleaseInfo: AppReleaseInfo? = null
+    private var pendingInstallApk: File? = null
+    private var isDownloadingApk: Boolean = false
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var isDarkTheme: Boolean = false
     private var lastBackPressedAt: Long = 0L
@@ -96,6 +102,7 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
         appConfig = AppConfig(this)
         webOtaManager = WebOtaManager(this)
+        appReleaseUpdater = AppReleaseUpdater(this)
         notificationHelper = NotificationHelper(this).apply { ensureChannel() }
         fileExportHelper = FileExportHelper(this)
 
@@ -105,8 +112,9 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
         loadAetherApp()
 
-        // Run a silent non-blocking Web OTA check shortly after startup
+        // Run silent non-blocking Web OTA & App Release checks shortly after startup
         webView.postDelayed({ runWebOtaCheck(silent = true) }, 2500L)
+        webView.postDelayed({ runAppReleaseCheck(silent = true) }, 4000L)
     }
 
     private fun setupEdgeToEdgeWindow() {
@@ -491,7 +499,214 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
         }
     }
 
+    override fun checkAppReleaseUpdate() {
+        runOnUiThread {
+            runAppReleaseCheck(silent = false)
+        }
+    }
+
+    override fun downloadAndInstallAppUpdate() {
+        runOnUiThread {
+            val info = latestReleaseInfo
+            if (info == null) {
+                runAppReleaseCheck(silent = false, autoDownload = true)
+            } else {
+                startApkDownloadAndInstall(info)
+            }
+        }
+    }
+
+    override fun openExternalUrl(url: String) {
+        runOnUiThread {
+            runCatching {
+                aetherWebViewClient.openExternalUrl(Uri.parse(url))
+            }
+        }
+    }
+
     // endregion
+
+    private fun runAppReleaseCheck(silent: Boolean, autoDownload: Boolean = false) {
+        if (isFinishing || isDestroyed) return
+        if (isDownloadingApk) {
+            if (!silent) {
+                Toast.makeText(this, "正在下载安装包中，请稍候...", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        if (!silent) {
+            dispatchAppUpdateStatusToWeb("checking", "正在连接发布源检测最新版本...")
+        }
+        val origin = appConfig.backendOrigin
+        val currentVersion = BuildConfig.VERSION_NAME
+        releaseExecutor.execute {
+            val result = appReleaseUpdater.checkLatestRelease(origin, currentVersion)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                when (result) {
+                    is AppReleaseCheckResult.Success -> {
+                        val info = result.info
+                        latestReleaseInfo = info
+                        if (info.hasUpdate) {
+                            dispatchAppUpdateStatusToWeb(
+                                state = "available",
+                                message = "发现新版本 ${info.tag}（当前 v${info.currentVersion}）",
+                                info = info
+                            )
+                            if (autoDownload) {
+                                startApkDownloadAndInstall(info)
+                            } else if (!silent) {
+                                showAppReleaseDialog(info)
+                            }
+                        } else {
+                            dispatchAppUpdateStatusToWeb(
+                                state = "uptodate",
+                                message = "当前已是最新 App 版本（${info.tag}）",
+                                info = info
+                            )
+                            if (!silent) {
+                                Toast.makeText(this, "当前已是最新版本（${info.tag}）", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                    is AppReleaseCheckResult.Failed -> {
+                        if (!silent) {
+                            dispatchAppUpdateStatusToWeb("error", "检测失败：${result.reason}")
+                            Toast.makeText(this, "检测更新失败：${result.reason}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showAppReleaseDialog(info: AppReleaseInfo) {
+        if (isFinishing || isDestroyed) return
+        val sizeMb = if (info.apkSize > 0L) {
+            String.format("（约 %.1f MB）", info.apkSize / (1024.0 * 1024.0))
+        } else {
+            ""
+        }
+        val cleanNotes = info.notes
+            .replace(Regex("^#+\\s*", RegexOption.MULTILINE), "")
+            .replace("**", "")
+            .take(520)
+            .ifBlank { "包含最新功能优化与修复，点击下方即可自动下载并覆盖安装。" }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("发现 CJA 新版本 ${info.tag}$sizeMb")
+            .setMessage("当前版本：v${info.currentVersion}\n\n$cleanNotes")
+            .setPositiveButton("立即下载并安装") { _, _ ->
+                startApkDownloadAndInstall(info)
+            }
+            .setNeutralButton("查看发布页") { _, _ ->
+                openExternalUrl(info.releaseUrl)
+            }
+            .setNegativeButton("暂不更新", null)
+            .show()
+    }
+
+    private fun startApkDownloadAndInstall(info: AppReleaseInfo) {
+        if (isFinishing || isDestroyed) return
+        if (isDownloadingApk) return
+        isDownloadingApk = true
+
+        dispatchAppUpdateStatusToWeb(
+            state = "downloading",
+            message = "正在准备下载 ${info.tag} 安装包...",
+            info = info,
+            progress = 0
+        )
+
+        releaseExecutor.execute {
+            val result = appReleaseUpdater.downloadApk(info) { pct, downloaded, total ->
+                val dlMb = downloaded / (1024.0 * 1024.0)
+                val msg = if (total > 0L && pct >= 0) {
+                    val totMb = total / (1024.0 * 1024.0)
+                    String.format("正在下载更新 %d%%（%.1f / %.1f MB）", pct, dlMb, totMb)
+                } else {
+                    String.format("正在下载更新（已下载 %.1f MB）...", dlMb)
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        dispatchAppUpdateStatusToWeb("downloading", msg, info, pct.coerceAtLeast(0))
+                    }
+                }
+            }
+
+            runOnUiThread {
+                isDownloadingApk = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                when (result) {
+                    is ApkDownloadResult.Downloaded -> {
+                        dispatchAppUpdateStatusToWeb(
+                            state = "ready",
+                            message = "下载完成，正在拉起系统安装器...",
+                            info = info,
+                            progress = 100
+                        )
+                        triggerApkInstall(result.file)
+                    }
+                    is ApkDownloadResult.Failed -> {
+                        dispatchAppUpdateStatusToWeb(
+                            state = "error",
+                            message = "下载失败：${result.reason}",
+                            info = info
+                        )
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle("安装包下载失败")
+                            .setMessage("原因：${result.reason}\n\n你也可以直接前往 GitHub 发布页通过浏览器下载安装。")
+                            .setPositiveButton("打开 GitHub 发布页") { _, _ ->
+                                openExternalUrl(info.releaseUrl)
+                            }
+                            .setNegativeButton("关闭", null)
+                            .show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun triggerApkInstall(apkFile: File) {
+        if (!apkFile.exists()) return
+        if (!appReleaseUpdater.canInstallPackages()) {
+            pendingInstallApk = apkFile
+            Toast.makeText(
+                this,
+                "请先开启「允许来自此来源的应用」以安装更新",
+                Toast.LENGTH_LONG
+            ).show()
+            runCatching { appReleaseUpdater.openUnknownSourcesSettings(this) }
+            return
+        }
+        pendingInstallApk = null
+        try {
+            appReleaseUpdater.launchInstaller(this, apkFile)
+        } catch (e: Exception) {
+            Toast.makeText(this, "拉起安装器失败：${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun dispatchAppUpdateStatusToWeb(
+        state: String,
+        message: String,
+        info: AppReleaseInfo? = latestReleaseInfo,
+        progress: Int = -1
+    ) {
+        if (!::webView.isInitialized) return
+        val payload = JSONObject().apply {
+            put("state", state)
+            put("message", message)
+            put("progress", progress)
+            if (info != null) {
+                put("release", info.toJson())
+            }
+        }.toString()
+        val js = "window.__aetherOnAppUpdateStatus && window.__aetherOnAppUpdateStatus($payload);"
+        webView.post {
+            webView.evaluateJavascript(js, null)
+        }
+    }
 
     private fun runWebOtaCheck(silent: Boolean) {
         if (isFinishing || isDestroyed) return
@@ -585,6 +800,10 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
         if (::rootContainer.isInitialized) {
             ViewCompat.requestApplyInsets(rootContainer)
         }
+        val pending = pendingInstallApk
+        if (pending != null && pending.exists() && appReleaseUpdater.canInstallPackages()) {
+            triggerApkInstall(pending)
+        }
     }
 
     override fun onPause() {
@@ -594,6 +813,7 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
     override fun onDestroy() {
         otaExecutor.shutdownNow()
+        releaseExecutor.shutdownNow()
         fileUploadCallback?.onReceiveValue(null)
         fileUploadCallback = null
         webView.removeJavascriptInterface("AetherAndroid")

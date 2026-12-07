@@ -18,6 +18,9 @@ interface AndroidBridgeCallbacks {
     fun getWebOtaStatusJson(): String
     fun checkWebOtaUpdate()
     fun rollbackWebOta()
+    fun checkAppReleaseUpdate()
+    fun downloadAndInstallAppUpdate()
+    fun openExternalUrl(url: String)
 }
 
 class AndroidJsBridge(private val callbacks: AndroidBridgeCallbacks) {
@@ -99,5 +102,23 @@ class AndroidJsBridge(private val callbacks: AndroidBridgeCallbacks) {
     @JavascriptInterface
     fun rollbackWebOta() {
         callbacks.rollbackWebOta()
+    }
+
+    @JavascriptInterface
+    fun checkAppReleaseUpdate() {
+        callbacks.checkAppReleaseUpdate()
+    }
+
+    @JavascriptInterface
+    fun downloadAndInstallAppUpdate() {
+        callbacks.downloadAndInstallAppUpdate()
+    }
+
+    @JavascriptInterface
+    fun openExternalUrl(url: String?) {
+        val clean = url?.trim().orEmpty()
+        if (clean.startsWith("http://") || clean.startsWith("https://")) {
+            callbacks.openExternalUrl(clean)
+        }
     }
 }

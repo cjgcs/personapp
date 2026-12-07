@@ -1,5 +1,12 @@
 # CJA 更新日志（Changelog）
 
+## v1.1.7 (2026-12-07)
+- **设置页新增「🔍 检测 App 更新（一键 OTA 升级）」**：
+  - 对接 Cloudflare 边缘加速 `/api/app-release`（免 GitHub API 限流 + 国内流式下载代理），实时检测 GitHub Releases 最新上传版本并展示中文更新说明。
+  - **Android**：应用内带实时进度条下载最新 APK，校验后自动拉起系统安装器完成覆盖升级（自动引导「安装未知应用」授权）。
+  - **iOS**：一键下载最新 IPA、打开 GitHub 发布页，支持已装 TrollStore 设备的巨魔一键导入。
+  - 保留「⚡ 网页内容热更新」，并将双端版本号与 GitHub Release 标签 `v1.1.x` 严格 1:1 对齐。
+
 ## v1.1.6 (2026-12-07)
 - **全新原生启动页 + 图标无缝穿梭过渡动效（Android & iOS 双端）**：
   - 深空黑曜底色 `#02050A` + 居中 `160dp/160pt`「赛博极光星核」徽章，分别通过 Android 12+ `SplashScreen` API 与 iOS `LaunchScreen.storyboard` 像素级衔接原生 `SplashOverlayView`，彻底消除启动闪白与跳变。

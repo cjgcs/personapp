@@ -20,6 +20,7 @@ final class WebViewController: UIViewController {
 
     private let appConfig = AppConfig()
     private let notificationManager = NotificationManager()
+    private let appReleaseUpdater = AppReleaseUpdater()
     private lazy var webOtaManager = WebOtaManager(appConfig: appConfig)
     private lazy var localServer = LocalHttpServer(
         appConfig: appConfig,
@@ -34,6 +35,7 @@ final class WebViewController: UIViewController {
     private var isSplashShowing: Bool = true
     private var isDarkTheme: Bool = false
     private var hasScheduledStartupOta: Bool = false
+    private var latestReleaseInfo: AppReleaseInfo?
     private var loopbackRetryCount: Int = 0
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
@@ -176,6 +178,9 @@ final class WebViewController: UIViewController {
                 self.hasScheduledStartupOta = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
                     self?.runWebOtaCheck(silent: true)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) { [weak self] in
+                    self?.runAppReleaseCheck(silent: true)
                 }
             }
         }
@@ -335,6 +340,129 @@ final class WebViewController: UIViewController {
         }
         return String(arrStr.dropFirst().dropLast())
     }
+
+    // MARK: - App Release OTA (GitHub Releases via Cloudflare /api/app-release)
+
+    private func runAppReleaseCheck(silent: Bool) {
+        if !silent {
+            dispatchAppUpdateStatusToWeb(state: "checking", message: "正在连接发布源检测最新版本...")
+        }
+        let currentVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
+        appReleaseUpdater.checkLatestRelease(
+            backendOrigin: appConfig.backendOrigin,
+            currentVersion: currentVersion
+        ) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                switch result {
+                case .success(let info):
+                    self.latestReleaseInfo = info
+                    if info.hasUpdate {
+                        self.dispatchAppUpdateStatusToWeb(
+                            state: "available",
+                            message: "发现新版本 \(info.tag)（当前 v\(info.currentVersion)）",
+                            info: info
+                        )
+                        if !silent {
+                            self.showAppReleaseAlert(info)
+                        }
+                    } else {
+                        self.dispatchAppUpdateStatusToWeb(
+                            state: "uptodate",
+                            message: "当前已是最新 App 版本（\(info.tag)）",
+                            info: info
+                        )
+                        if !silent {
+                            self.showSimpleAlert(title: "已是最新版本", message: "当前 CJA 已是最新版本（\(info.tag)）。")
+                        }
+                    }
+                case .failed(let reason):
+                    if !silent {
+                        self.dispatchAppUpdateStatusToWeb(state: "error", message: "检测失败：\(reason)")
+                        self.showSimpleAlert(title: "检测更新失败", message: reason)
+                    }
+                }
+            }
+        }
+    }
+
+    private func showAppReleaseAlert(_ info: AppReleaseInfo) {
+        guard presentedViewController == nil else { return }
+        let sizeText = info.ipaSize > 0
+            ? String(format: "（约 %.1f MB）", Double(info.ipaSize) / (1024.0 * 1024.0))
+            : ""
+        let cleanNotes = info.notes
+            .replacingOccurrences(of: "**", with: "")
+            .replacingOccurrences(of: "### ", with: "")
+            .replacingOccurrences(of: "## ", with: "")
+        let snippet = cleanNotes.isEmpty
+            ? "包含最新功能升级与体验优化，可点击下方下载最新 IPA 安装包。"
+            : String(cleanNotes.prefix(320))
+
+        let alert = UIAlertController(
+            title: "发现 CJA 新版本 \(info.tag)\(sizeText)",
+            message: "当前版本：v\(info.currentVersion)\n\n\(snippet)",
+            preferredStyle: .alert
+        )
+
+        let downloadUrlStr = !info.proxyUrl.isEmpty ? info.proxyUrl : info.directUrl
+        if let trollUrl = makeTrollStoreInstallURL(ipaUrlString: downloadUrlStr),
+           UIApplication.shared.canOpenURL(trollUrl) {
+            alert.addAction(UIAlertAction(title: "🧙 巨魔 TrollStore 一键安装", style: .default) { _ in
+                UIApplication.shared.open(trollUrl, options: [:], completionHandler: nil)
+            })
+        }
+
+        alert.addAction(UIAlertAction(title: "⬇️ 下载最新 IPA 安装包", style: .default) { [weak self] _ in
+            self?.downloadOrInstallIosUpdate(info)
+        })
+        alert.addAction(UIAlertAction(title: "🌐 查看 GitHub 发布页", style: .default) { [weak self] _ in
+            if let url = URL(string: info.releaseUrl) {
+                self?.openExternalURL(url)
+            }
+        })
+        alert.addAction(UIAlertAction(title: "暂不更新", style: .cancel))
+        present(alert, animated: true)
+    }
+
+    private func makeTrollStoreInstallURL(ipaUrlString: String) -> URL? {
+        guard !ipaUrlString.isEmpty else { return nil }
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+#?")
+        guard let encoded = ipaUrlString.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return URL(string: "apple-magnifier://install?url=\(encoded)")
+    }
+
+    private func downloadOrInstallIosUpdate(_ info: AppReleaseInfo) {
+        let downloadUrlStr = !info.proxyUrl.isEmpty ? info.proxyUrl : info.directUrl
+        if let trollUrl = makeTrollStoreInstallURL(ipaUrlString: downloadUrlStr),
+           UIApplication.shared.canOpenURL(trollUrl) {
+            UIApplication.shared.open(trollUrl, options: [:], completionHandler: nil)
+            return
+        }
+        if let url = URL(string: downloadUrlStr) {
+            // Open in Safari so iOS natively downloads the .ipa into Files for AltStore / SideStore / 轻松签 / TrollStore
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        } else if let relUrl = URL(string: info.releaseUrl) {
+            openExternalURL(relUrl)
+        }
+    }
+
+    private func dispatchAppUpdateStatusToWeb(state: String, message: String, info: AppReleaseInfo? = nil) {
+        var payload: [String: Any] = [
+            "state": state,
+            "message": message
+        ]
+        if let rel = info ?? latestReleaseInfo {
+            payload["release"] = rel.toDictionary()
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let jsonStr = String(data: data, encoding: .utf8) else {
+            return
+        }
+        let js = "window.__aetherOnAppUpdateStatus && window.__aetherOnAppUpdateStatus(\(jsonStr));"
+        webView?.evaluateJavaScript(js, completionHandler: nil)
+    }
 }
 
 // MARK: - WKScriptMessageHandler
@@ -392,6 +520,22 @@ extension WebViewController: WKScriptMessageHandler {
         case "rollbackWebOta":
             webOtaManager.rollbackToBuiltIn()
             reloadApp()
+
+        case "checkAppReleaseUpdate":
+            runAppReleaseCheck(silent: false)
+
+        case "downloadIosUpdate":
+            if let info = latestReleaseInfo {
+                downloadOrInstallIosUpdate(info)
+            } else {
+                runAppReleaseCheck(silent: false)
+            }
+
+        case "openReleasePage":
+            let raw = (body["url"] as? String) ?? "https://github.com/cjgcs/personapp/releases/latest"
+            if let url = URL(string: raw) {
+                openExternalURL(url)
+            }
 
         case "webReady":
             splashOverlay?.markContentReady()

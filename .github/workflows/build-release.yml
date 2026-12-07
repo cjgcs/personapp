@@ -72,7 +72,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           APP_VERSION_CODE: ${{ github.run_number }}
-          APP_VERSION_NAME: ${{ inputs.version_name }}
+          APP_VERSION_NAME: ${{ inputs.version_name || format('1.1.{0}', github.run_number) }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --stacktrace
@@ -83,7 +83,7 @@ jobs:
         if: steps.signing.outputs.signed != 'true'
         env:
           APP_VERSION_CODE: ${{ github.run_number }}
-          APP_VERSION_NAME: ${{ inputs.version_name }}
+          APP_VERSION_NAME: ${{ inputs.version_name || format('1.1.{0}', github.run_number) }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
@@ -132,12 +132,9 @@ jobs:
       - name: Build Universal Unsigned IPA
         if: steps.signing.outputs.signed != 'true'
         env:
-          CUSTOM_VERSION: ${{ inputs.version_name }}
+          CUSTOM_VERSION: ${{ inputs.version_name || format('1.1.{0}', github.run_number) }}
         run: |
-          VERSION_ARG=""
-          if [[ -n "$CUSTOM_VERSION" ]]; then
-            VERSION_ARG="MARKETING_VERSION=$CUSTOM_VERSION"
-          fi
+          VERSION_ARG="MARKETING_VERSION=$CUSTOM_VERSION"
 
           xcodebuild \
             -project ios/CJA.xcodeproj \
