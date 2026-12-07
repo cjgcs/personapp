@@ -263,6 +263,8 @@ jobs:
     steps:
       - name: Checkout personapp
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Download Android APK
         uses: actions/download-artifact@v4
@@ -289,22 +291,83 @@ jobs:
           else
             TAG="v1.1.${GITHUB_RUN_NUMBER}"
           fi
-          SYNC_INFO="$(cat app/src/main/assets/web/.sync-info 2>/dev/null || echo 'bundled')"
-          NOTES=$(cat <<EOF
-          CJA 双端统一发布包（Android APK + iOS IPA）：
 
-          - **Android**：下载 \`*.apk\` 直接安装（Android 8.0+，含挖孔屏原生避让与网页免重装 OTA 热更新）
-          - **iOS**：下载 \`*.ipa\` 通过巨魔 TrollStore / AltStore / SideStore / Sideloadly / 轻松签安装（iOS 15.0+，含灵动岛原生避让与网页免重装 OTA 热更新）
-          - **前端资源**：\`${SYNC_INFO}\`
-          - **构建编号**：#${GITHUB_RUN_NUMBER}
-          EOF
-          )
+          # Find previous release tag (excluding current TAG if re-running)
+          PREV_TAG="$(git tag --sort=-creatordate | grep -vxF "$TAG" | head -n 1 || true)"
+          SYNC_INFO="$(cat app/src/main/assets/web/.sync-info 2>/dev/null || echo 'bundled')"
+          CURR_WEB_SHA="$(echo "$SYNC_INFO" | sed -n 's/.*@\([0-9a-f]\{7,\}\).*/\1/p')"
+          PREV_WEB_SHA=""
+          if [[ -n "$PREV_TAG" ]]; then
+            PREV_SYNC_INFO="$(git show "${PREV_TAG}:app/src/main/assets/web/.sync-info" 2>/dev/null || true)"
+            PREV_WEB_SHA="$(echo "$PREV_SYNC_INFO" | sed -n 's/.*@\([0-9a-f]\{7,\}\).*/\1/p')"
+          fi
+
+          # 1. Include RELEASE_NOTES.md if it was updated in a real (non-[skip ci]) commit since previous tag
+          CUSTOM_NOTES=""
+          if [[ -f "RELEASE_NOTES.md" ]]; then
+            if [[ -z "$PREV_TAG" ]] || git log "${PREV_TAG}..HEAD" --no-merges --grep='\[skip ci\]' --invert-grep --name-only --pretty=format: | grep -qx "RELEASE_NOTES.md"; then
+              CUSTOM_NOTES="$(sed '/<!--.*-->/d' RELEASE_NOTES.md | sed '/./,$!d')"
+            fi
+          fi
+
+          # 2. Collect automatic git commit log since previous release
+          if [[ -n "$PREV_TAG" ]]; then
+            COMMIT_LOG="$(git log "${PREV_TAG}..HEAD" --no-merges --grep='\[skip ci\]' --invert-grep --pretty=format:"- %s (\`%h\`)" || true)"
+          else
+            COMMIT_LOG="$(git log -n 10 --no-merges --pretty=format:"- %s (\`%h\`)" || true)"
+          fi
+          if [[ -z "$COMMIT_LOG" ]]; then
+            COMMIT_LOG="- $(git log -1 --pretty=format:"%s (\`%h\`)")"
+          fi
+
+          # 3. Build web diff link if aether-hub commit changed
+          WEB_DIFF_LINE=""
+          if [[ -n "$CURR_WEB_SHA" && -n "$PREV_WEB_SHA" && "$CURR_WEB_SHA" != "$PREV_WEB_SHA" ]]; then
+            WEB_DIFF_LINE="- **网页端同步变更**：[\`aether-hub ${PREV_WEB_SHA}...${CURR_WEB_SHA}\`](https://github.com/cjgcs/aether-hub/compare/${PREV_WEB_SHA}...${CURR_WEB_SHA})"
+          elif [[ -n "$CURR_WEB_SHA" ]]; then
+            WEB_DIFF_LINE="- **网页端同步版本**：[\`aether-hub@${CURR_WEB_SHA}\`](https://github.com/cjgcs/aether-hub/commit/${CURR_WEB_SHA})"
+          fi
+
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          {
+            if [[ -n "$CUSTOM_NOTES" ]]; then
+              echo "## ✨ 本次更新内容"
+              echo ""
+              echo "$CUSTOM_NOTES"
+              echo ""
+              echo "---"
+              echo ""
+            fi
+
+            echo "## 📝 提交记录（Changelog）"
+            echo ""
+            echo "$COMMIT_LOG"
+            if [[ -n "$WEB_DIFF_LINE" ]]; then
+              echo "$WEB_DIFF_LINE"
+            fi
+            if [[ -n "$PREV_TAG" ]]; then
+              echo ""
+              echo "**完整代码对比**：https://github.com/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${TAG}"
+            fi
+            echo ""
+            echo "---"
+            echo ""
+            echo "## 📦 安装包与构建信息"
+            echo ""
+            echo "- **Android**：下载 \`*.apk\` 直接安装（Android 8.0+，含挖孔屏原生避让与网页免重装 OTA 热更新）"
+            echo "- **iOS**：下载 \`*.ipa\` 通过巨魔 TrollStore / AltStore / SideStore / Sideloadly / 轻松签安装（iOS 15.0+，含灵动岛原生避让与网页免重装 OTA 热更新）"
+            echo "- **前端资源**：\`${SYNC_INFO}\`"
+            echo "- **构建编号**：#${GITHUB_RUN_NUMBER}"
+          } > "$NOTES_FILE"
+
+          cat "$NOTES_FILE"
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/* --clobber
-            gh release edit "$TAG" --title "CJA $TAG (Android + iOS)" --notes "$NOTES" --latest
+            gh release edit "$TAG" --title "CJA $TAG (Android + iOS)" --notes-file "$NOTES_FILE" --latest
           else
             gh release create "$TAG" release-assets/* \
               --title "CJA $TAG (Android + iOS)" \
-              --notes "$NOTES" \
+              --notes-file "$NOTES_FILE" \
               --latest
           fi
