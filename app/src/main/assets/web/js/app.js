@@ -1014,31 +1014,20 @@
       dom.coverEventList.appendChild(li);
     });
 
-    // Bento 3: Top 4 China Domestic News (clicking opens detail modal with website link)
+    // Bento 3: Top 4 highest-priority China Domestic Incident & Major News
     var newsList = store.news || [];
-    var coverNews = [];
-    var seenCh = {};
-    newsList.forEach(function (n) {
-      var ch = News.normalizeChannel ? News.normalizeChannel(n.channel) : n.channel;
-      if (coverNews.length < 4 && !seenCh[ch]) {
-        seenCh[ch] = true;
-        coverNews.push(n);
-      }
-    });
-    if (coverNews.length < 4) {
-      newsList.forEach(function (n) {
-        if (coverNews.length < 4 && coverNews.indexOf(n) === -1) coverNews.push(n);
-      });
-    }
+    var coverNews = newsList.slice(0, 4);
     dom.coverNewsList.innerHTML = '';
     coverNews.forEach(function (n) {
-      var ch = News.normalizeChannel ? News.normalizeChannel(n.channel) : (n.channel || 'politics');
-      var chInfo = News.CHANNELS[ch] || News.CHANNELS.politics;
+      var ch = News.normalizeChannel ? News.normalizeChannel(n.channel) : (n.channel || 'regional');
+      var chInfo = News.CHANNELS[ch] || News.CHANNELS.regional;
+      var prov = n.province || '全国';
+      var sevPrefix = n.severity === 'high' ? '🚨 突发 · ' : (n.severity === 'medium' ? '🔸 重点 · ' : '');
       var card = document.createElement('div');
-      card.className = 'cover-nw-item';
+      card.className = 'cover-nw-item' + (n.severity === 'high' ? ' cover-nw-high' : '');
       card.dataset.ch = ch;
       card.innerHTML =
-        '<div class="cover-nw-meta"><span>' + Markdown.escapeHtml(chInfo.label) + '</span><span class="mono">' + Markdown.escapeHtml(n.time || '') + '</span></div>' +
+        '<div class="cover-nw-meta"><span>' + sevPrefix + Markdown.escapeHtml(chInfo.label) + ' · ' + Markdown.escapeHtml(prov) + '</span><span class="mono">' + Markdown.escapeHtml(n.time || '') + '</span></div>' +
         '<div class="cover-nw-title">' + Markdown.escapeHtml(n.title) + '</div>';
       card.addEventListener('click', function (e) {
         e.stopPropagation();
@@ -1644,15 +1633,16 @@
       badgeText = '全球新闻 · ' + catInfo.label;
       badgeStyle = 'background:' + World.getCategoryColor(item.category) + ';color:#fff';
     } else {
-      var ch = News.normalizeChannel ? News.normalizeChannel(item.channel) : (item.channel || 'politics');
-      var chInfo = News.CHANNELS[ch] || News.CHANNELS.politics;
-      badgeText = '中国国内新闻 · ' + chInfo.label;
-      badgeStyle = '';
+      var ch = News.normalizeChannel ? News.normalizeChannel(item.channel) : (item.channel || 'regional');
+      var chInfo = News.CHANNELS[ch] || News.CHANNELS.regional;
+      var sevTxt = item.severity === 'high' ? '🚨 突发 · ' : (item.severity === 'medium' ? '重点 · ' : '');
+      badgeText = sevTxt + '国内事件 · ' + chInfo.label;
+      badgeStyle = item.severity === 'high' ? 'background:#EA4335;color:#fff' : '';
     }
 
     dom.newsDetailBadge.textContent = badgeText;
     dom.newsDetailBadge.setAttribute('style', badgeStyle);
-    dom.newsDetailTitle.textContent = isGlobal ? '全球新闻详情、建议与原文链接' : '国内新闻详情与对应网站链接';
+    dom.newsDetailTitle.textContent = isGlobal ? '全球新闻详情、建议与原文链接' : '国内事件详情与对应网站链接';
 
     var safeUrl = (item.url && /^https?:\/\//i.test(item.url)) ? item.url : '';
     var domain = extractDomain(safeUrl);
@@ -1660,6 +1650,8 @@
 
     var metaParts = [];
     if (isGlobal && item.location) metaParts.push('📍 ' + item.location);
+    if (!isGlobal && item.province) metaParts.push('📍 ' + item.province);
+    if (!isGlobal && item.mediaType) metaParts.push(item.mediaType === 'official' ? '官媒' : '第三方媒体');
     if (item.source) metaParts.push('来源：' + item.source);
     if (item.time) metaParts.push(item.time);
     if (isGlobal && item.impact) metaParts.push('影响度：' + item.impact);
@@ -1981,41 +1973,60 @@
       var ch = News.normalizeChannel ? News.normalizeChannel(item.channel) : item.channel;
       if (newsChannel === 'bookmarked' && !item.bookmarked) return false;
       if (newsChannel !== 'all' && newsChannel !== 'bookmarked' && ch !== newsChannel) return false;
-      if (kw && ((item.title || '') + ' ' + (item.summary || '') + ' ' + (item.source || '')).toLowerCase().indexOf(kw) === -1) return false;
+      if (kw) {
+        var mediaLabel = item.mediaType === 'thirdparty' ? '第三方' : '官媒';
+        var hay = ((item.title || '') + ' ' + (item.summary || '') + ' ' + (item.source || '') + ' ' + (item.province || '') + ' ' + mediaLabel).toLowerCase();
+        if (hay.indexOf(kw) === -1) return false;
+      }
       return true;
     });
 
     var limit = (News && News.DISPLAY_LIMIT) || 20;
     var visible = (newsChannel === 'all' && !kw) ? filtered.slice(0, limit) : filtered;
+    var highCount = visible.filter(function (x) { return x.severity === 'high'; }).length;
 
     var lastNewsTs = 0;
     try { lastNewsTs = Number(localStorage.getItem('aether_cn_news_last_ts') || 0); } catch (e) {}
     var lastClock = formatRefreshClock(lastNewsTs);
-    dom.newsStatusText.textContent = '中国国内每日新闻 · 当前展示 ' + visible.length + ' 条' +
+    dom.newsStatusText.textContent = '国内突发与重点事件 · 共 ' + visible.length + ' 条' +
+      (highCount > 0 ? ('（含 ' + highCount + ' 条高关注突发）') : '') +
       (lastClock ? (' · 最近刷新 ' + lastClock) : '') +
-      '（点击任意新闻卡片查看对应网站链接并跳转）';
+      ' · 官媒 + 第三方联合追踪（点击卡片直达原文）';
     dom.newsGrid.innerHTML = '';
     if (!visible.length) {
-      dom.newsGrid.innerHTML = '<div class="todo-empty" style="grid-column:1/-1"><span class="mono">NO NEWS</span>当前筛选或搜索条件下暂无国内新闻</div>';
+      dom.newsGrid.innerHTML = '<div class="todo-empty" style="grid-column:1/-1"><span class="mono">NO NEWS</span>当前筛选或搜索条件下暂无国内事件</div>';
       return;
     }
 
     visible.forEach(function (item, idx) {
-      var ch = News.normalizeChannel ? News.normalizeChannel(item.channel) : (item.channel || 'politics');
-      var chInfo = News.CHANNELS[ch] || News.CHANNELS.politics;
+      var ch = News.normalizeChannel ? News.normalizeChannel(item.channel) : (item.channel || 'regional');
+      var chInfo = News.CHANNELS[ch] || News.CHANNELS.regional;
       var safeUrl = (item.url && /^https?:\/\//i.test(item.url)) ? item.url : '';
       var domain = extractDomain(safeUrl);
       var rankStr = idx + 1 < 10 ? ('0' + (idx + 1)) : String(idx + 1);
+      var prov = item.province || '全国';
+      var isOfficial = item.mediaType !== 'thirdparty';
+      var sevHtml = item.severity === 'high'
+        ? '<span class="news-sev-badge sev-high">🚨 突发</span>'
+        : (item.severity === 'medium' ? '<span class="news-sev-badge sev-medium">重点</span>' : '');
+      var mediaHtml = isOfficial
+        ? '<span class="news-media-badge media-official">官媒</span>'
+        : '<span class="news-media-badge media-thirdparty">第三方</span>';
 
       var card = document.createElement('article');
-      card.className = 'news-card news-card-clickable';
+      card.className = 'news-card news-card-clickable' + (item.severity === 'high' ? ' news-card-high' : '');
       card.dataset.ch = ch;
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
       card.innerHTML =
         '<div class="news-card-head">' +
-          '<div class="news-head-left"><span class="news-rank-badge mono">' + rankStr + '</span><span class="news-ch-tag">' + Markdown.escapeHtml(chInfo.label) + '</span></div>' +
-          '<span class="news-meta mono">' + Markdown.escapeHtml(item.source || '') + ' · ' + Markdown.escapeHtml(item.time || '') + '</span>' +
+          '<div class="news-head-left">' +
+            '<span class="news-rank-badge mono">' + rankStr + '</span>' +
+            sevHtml +
+            '<span class="news-ch-tag">' + Markdown.escapeHtml(chInfo.label) + '</span>' +
+            '<span class="news-prov-tag">📍 ' + Markdown.escapeHtml(prov) + '</span>' +
+          '</div>' +
+          '<span class="news-meta mono">' + mediaHtml + ' ' + Markdown.escapeHtml(item.source || '') + ' · ' + Markdown.escapeHtml(item.time || '') + '</span>' +
         '</div>' +
         '<h3 class="news-title">' + Markdown.escapeHtml(item.title) + '</h3>' +
         '<p class="news-summary">' + Markdown.escapeHtml(item.summary) + '</p>' +
@@ -2047,11 +2058,12 @@
       });
       card.querySelector('[data-act="todo"]').addEventListener('click', function (e) {
         e.stopPropagation();
-        addTaskToToday('[国内新闻] ' + item.title, 'P1'); showToast('已加入今日待办清单', 'success');
+        addTaskToToday('[' + prov + ' · ' + chInfo.label + '] ' + item.title, item.severity === 'high' ? 'P0' : 'P1');
+        showToast('已加入今日待办清单', 'success');
       });
       card.querySelector('[data-act="note"]').addEventListener('click', function (e) {
         e.stopPropagation();
-        appendToTodayNotes('- [国内新闻 · ' + chInfo.label + '] ' + item.title + (safeUrl ? (' (' + safeUrl + ')') : ''));
+        appendToTodayNotes('- [' + prov + ' · ' + chInfo.label + '] ' + item.title + (safeUrl ? (' (' + safeUrl + ')') : ''));
         showToast('已摘录到今日复盘备注', 'success');
       });
       dom.newsGrid.appendChild(card);

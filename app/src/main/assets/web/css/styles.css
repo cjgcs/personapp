@@ -5251,3 +5251,101 @@ html[data-theme="dark"] .inc-sum-chip.inc-today strong.tick-flash {
   font-weight: 600;
   padding: 2px 6px;
 }
+
+/* ==========================================================================
+   Provincial Incident & Major Domestic News Badges (Severity / Province / Media)
+   ========================================================================== */
+.news-card[data-ch="incident"] { border-top-color: var(--g-red); }
+.news-card[data-ch="incident"] .news-ch-tag { background: var(--g-red-soft); color: var(--g-red-text); }
+.news-card[data-ch="disaster"] { border-top-color: var(--g-yellow); }
+.news-card[data-ch="disaster"] .news-ch-tag { background: var(--g-yellow-soft); color: var(--g-yellow-text); }
+.news-card[data-ch="major"] { border-top-color: var(--g-blue); }
+.news-card[data-ch="major"] .news-ch-tag { background: var(--g-blue-soft); color: var(--g-blue-text); }
+.news-card[data-ch="legal"] { border-top-color: #9333ea; }
+.news-card[data-ch="legal"] .news-ch-tag { background: rgba(147, 51, 234, 0.12); color: #7e22ce; }
+[data-theme="dark"] .news-card[data-ch="legal"] .news-ch-tag { color: #d8b4fe; background: rgba(168, 85, 247, 0.22); }
+.news-card[data-ch="regional"] { border-top-color: var(--g-green); }
+.news-card[data-ch="regional"] .news-ch-tag { background: var(--g-green-soft); color: var(--g-green-text); }
+
+.news-card-high {
+  border-left: 3.5px solid #EA4335;
+  background: linear-gradient(135deg, rgba(234, 67, 53, 0.045) 0%, var(--surface) 42%);
+}
+[data-theme="dark"] .news-card-high {
+  background: linear-gradient(135deg, rgba(234, 67, 53, 0.10) 0%, var(--surface) 46%);
+}
+
+.news-head-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.news-sev-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.news-sev-badge.sev-high {
+  background: #EA4335;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(234, 67, 53, 0.28);
+}
+.news-sev-badge.sev-medium {
+  background: rgba(251, 188, 5, 0.2);
+  color: #b45309;
+}
+[data-theme="dark"] .news-sev-badge.sev-medium {
+  background: rgba(251, 188, 5, 0.22);
+  color: #fcd34d;
+}
+
+.news-prov-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(100, 116, 139, 0.12);
+  color: var(--text-secondary, var(--text-muted));
+}
+[data-theme="dark"] .news-prov-tag {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+
+.news-media-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.news-media-badge.media-official {
+  background: rgba(66, 133, 244, 0.14);
+  color: #1a73e8;
+}
+[data-theme="dark"] .news-media-badge.media-official {
+  background: rgba(66, 133, 244, 0.25);
+  color: #8ab4f8;
+}
+.news-media-badge.media-thirdparty {
+  background: rgba(139, 92, 246, 0.14);
+  color: #6d28d9;
+}
+[data-theme="dark"] .news-media-badge.media-thirdparty {
+  background: rgba(167, 139, 250, 0.24);
+  color: #c4b5fd;
+}
+
+.cover-nw-item.cover-nw-high {
+  border-left: 3px solid #EA4335;
+}

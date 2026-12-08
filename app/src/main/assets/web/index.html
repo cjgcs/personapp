@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=20261207b">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261207b">
   <title>AETHER // 效率与世界简报工作台</title>
-  <link rel="stylesheet" href="css/styles.css?v=20261207b">
+  <link rel="stylesheet" href="css/styles.css?v=20261208d">
 </head>
 <body data-timer-mode="focus" data-timer-state="idle">
   <div class="bg-canvas" aria-hidden="true"></div>
@@ -740,19 +740,19 @@
       <div class="news-layout">
         <div class="panel news-toolbar-panel accent-yellow">
           <div class="news-toolbar-top">
-            <div class="news-channels" role="tablist" aria-label="国内新闻频道">
-              <button type="button" class="ch-pill active" data-ch="all">全部资讯</button>
-              <button type="button" class="ch-pill ch-red" data-ch="politics">时政要闻</button>
-              <button type="button" class="ch-pill ch-yellow" data-ch="finance">商业财经</button>
-              <button type="button" class="ch-pill ch-blue" data-ch="tech">科技数码</button>
-              <button type="button" class="ch-pill ch-green" data-ch="society">社会民生</button>
-              <button type="button" class="ch-pill ch-purple" data-ch="life">文化生活</button>
+            <div class="news-channels" role="tablist" aria-label="国内事件频道">
+              <button type="button" class="ch-pill active" data-ch="all">全部 20</button>
+              <button type="button" class="ch-pill ch-red" data-ch="incident">🚨 突发伤亡</button>
+              <button type="button" class="ch-pill ch-yellow" data-ch="disaster">⛈ 灾害预警</button>
+              <button type="button" class="ch-pill ch-blue" data-ch="major">🏛 重大要闻</button>
+              <button type="button" class="ch-pill ch-purple" data-ch="legal">⚖ 法治通报</button>
+              <button type="button" class="ch-pill ch-green" data-ch="regional">📍 省域重点</button>
               <button type="button" class="ch-pill ch-star" data-ch="bookmarked">★ 已收藏</button>
             </div>
 
             <div class="news-controls">
-              <input type="search" id="news-search" class="news-search-input" placeholder="搜索国内新闻标题或来源..." aria-label="搜索国内新闻">
-              <button type="button" class="btn-secondary btn-sm" id="btn-refresh-news" title="从国内主流公开源拉取最新 20 条国内新闻">↻ 刷新国内 20 条</button>
+              <input type="search" id="news-search" class="news-search-input" placeholder="搜省份、事件或媒体（如 福建 / 四川 / 地震 / 官媒）..." aria-label="搜索国内新闻">
+              <button type="button" class="btn-secondary btn-sm" id="btn-refresh-news" title="实时拉取央媒与第三方最新 20 条国内重点与突发事件">↻ 刷新国内 20 条</button>
               <button type="button" class="btn-primary btn-sm" id="btn-open-add-news">+ 手动收录</button>
             </div>
           </div>
@@ -1448,11 +1448,11 @@
           <label class="cfg-input-group">
             <span>所属频道</span>
             <select id="nw-in-ch">
-              <option value="politics">时政要闻（红）</option>
-              <option value="finance">商业财经（黄）</option>
-              <option value="tech">科技数码（蓝）</option>
-              <option value="society">社会民生（绿）</option>
-              <option value="life">文化生活（紫）</option>
+              <option value="incident">突发伤亡（红）</option>
+              <option value="disaster">灾害预警（黄）</option>
+              <option value="major">重大要闻（蓝）</option>
+              <option value="legal">法治通报（紫）</option>
+              <option value="regional">省域重点（绿）</option>
             </select>
           </label>
           <label class="cfg-input-group"><span>来源媒体</span><input type="text" id="nw-in-source" value="手动收录"></label>
@@ -1974,17 +1974,17 @@
   </div>
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script defer src="js/almanac.js?v=20261208c"></script>
-  <script defer src="js/world.js?v=20261208c"></script>
-  <script defer src="js/news.js?v=20261208c"></script>
-  <script defer src="js/food.js?v=20261208c"></script>
-  <script defer src="js/rates.js?v=20261208c"></script>
-  <script defer src="js/weather.js?v=20261208c"></script>
-  <script defer src="js/storage.js?v=20261208c"></script>
-  <script defer src="js/sync.js?v=20261208c"></script>
-  <script defer src="js/reminder.js?v=20261208c"></script>
-  <script defer src="js/audio.js?v=20261208c"></script>
-  <script defer src="js/markdown.js?v=20261208c"></script>
-  <script defer src="js/app.js?v=20261208c"></script>
+  <script defer src="js/almanac.js?v=20261208d"></script>
+  <script defer src="js/world.js?v=20261208d"></script>
+  <script defer src="js/news.js?v=20261208d"></script>
+  <script defer src="js/food.js?v=20261208d"></script>
+  <script defer src="js/rates.js?v=20261208d"></script>
+  <script defer src="js/weather.js?v=20261208d"></script>
+  <script defer src="js/storage.js?v=20261208d"></script>
+  <script defer src="js/sync.js?v=20261208d"></script>
+  <script defer src="js/reminder.js?v=20261208d"></script>
+  <script defer src="js/audio.js?v=20261208d"></script>
+  <script defer src="js/markdown.js?v=20261208d"></script>
+  <script defer src="js/app.js?v=20261208d"></script>
 </body>
 </html>
