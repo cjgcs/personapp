@@ -58,15 +58,21 @@ final class LocalHttpServer {
 
     func ensureRunning(completion: @escaping (URL?) -> Void) {
         stateLock.lock()
-        if isRunning, listener != nil {
-            let url = URL(string: "http://127.0.0.1:\(activePort)/")!
+        let currentListener = listener
+        let portToReuse = activePort
+        if isRunning, let active = currentListener, case .ready = active.state {
+            let url = URL(string: "http://127.0.0.1:\(portToReuse)/")!
             stateLock.unlock()
             DispatchQueue.main.async { completion(url) }
             return
         }
+        // Listener was suspended/failed by iOS backgrounding: tear down cleanly and rebind same port
+        currentListener?.cancel()
+        listener = nil
+        isRunning = false
         stateLock.unlock()
 
-        startListener(port: Self.preferredPort, allowFallback: true, completion: completion)
+        startListener(port: portToReuse, allowFallback: true, completion: completion)
     }
 
     func stop() {
@@ -483,9 +489,16 @@ final class LocalHttpServer {
         var responseData = Data(headerText.utf8)
         responseData.append(body)
 
-        connection.send(content: responseData, completion: .contentProcessed { _ in
-            connection.cancel()
-        })
+        connection.send(
+            content: responseData,
+            contentContext: .finalMessage,
+            isComplete: true,
+            completion: .contentProcessed { [weak self] _ in
+                self?.queue.asyncAfter(deadline: .now() + 0.08) {
+                    connection.cancel()
+                }
+            }
+        )
     }
 
     private func mimeType(for path: String) -> String {

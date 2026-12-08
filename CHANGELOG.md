@@ -1,5 +1,11 @@
 # CJA 更新日志（Changelog）
 
+## v1.1.8 (2026-12-08)
+- **修复刷新新闻提示「接口/端口暂不可用」问题**：
+  - 修复 iOS `LocalHttpServer` 后台恢复时未检测 `NWListener.state == .ready` 导致 `127.0.0.1` 端口挂起及响应 `cancel()` 提前发送 TCP RST 截断新闻 JSON 的问题。
+  - 为 `/api/cn-news` 与 `/api/global-news` 新增 CORS 跨域头、`OPTIONS` 预检、7.5s 上游超时与 Cloudflare 边缘 3 分钟缓存。
+  - 前端 `js/news.js` 与 `js/world.js` 新增自动重试与直连 `https://kb.033330.xyz` HTTPS 兜底通道。
+
 ## v1.1.7 (2026-12-07)
 - **设置页新增「🔍 检测 App 更新（一键 OTA 升级）」**：
   - 对接 Cloudflare 边缘加速 `/api/app-release`（免 GitHub API 限流 + 国内流式下载代理），实时检测 GitHub Releases 最新上传版本并展示中文更新说明。

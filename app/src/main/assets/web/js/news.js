@@ -236,17 +236,53 @@
     return window.location && (window.location.protocol === 'https:' || window.location.protocol === 'http:');
   }
 
+  function getFallbackBackendOrigin() {
+    try {
+      if (window.__CJA_IOS_INIT__ && window.__CJA_IOS_INIT__.backendOrigin) {
+        return String(window.__CJA_IOS_INIT__.backendOrigin).replace(/\/+$/, '');
+      }
+      if (window.AetherAndroid && typeof window.AetherAndroid.getBackendOrigin === 'function') {
+        var o = window.AetherAndroid.getBackendOrigin();
+        if (o) return String(o).replace(/\/+$/, '');
+      }
+    } catch (e) {}
+    return 'https://kb.033330.xyz';
+  }
+
+  function fetchJsonWithTimeout(url, timeoutMs) {
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, timeoutMs || 12000) : null;
+    return fetch(url, {
+      headers: { 'Accept': 'application/json' },
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).finally(function () {
+      if (timer) clearTimeout(timer);
+    });
+  }
+
   // Fetch 20 real-time China domestic news items via Cloudflare Pages Edge /api/cn-news
+  // Automatically falls back to direct HTTPS origin if local loopback port was suspended (iOS) or transient error occurs.
   function fetchDomesticNews() {
-    if (!isHttpOrigin()) {
-      return Promise.reject(new Error('OFFLINE_PROTOCOL'));
+    var candidates = [];
+    var fallbackOrigin = getFallbackBackendOrigin();
+    if (isHttpOrigin()) {
+      candidates.push('/api/cn-news');
     }
-    return fetch('/api/cn-news', { headers: { 'Accept': 'application/json' } })
-      .then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(function (data) {
+    var directUrl = fallbackOrigin + '/api/cn-news';
+    if (!isHttpOrigin() || (window.location && window.location.origin !== fallbackOrigin)) {
+      candidates.push(directUrl);
+    } else {
+      // Same origin retry once for transient mobile radio hiccups
+      candidates.push('/api/cn-news?r=1');
+    }
+
+    var idx = 0;
+    function attempt() {
+      return fetchJsonWithTimeout(candidates[idx], 12000).then(function (data) {
         if (!data || !data.ok || !Array.isArray(data.items) || !data.items.length) {
           throw new Error('EMPTY_FEED');
         }
@@ -260,7 +296,16 @@
           sources: Array.isArray(data.sources) ? data.sources : [],
           updatedAt: data.updatedAt || Date.now()
         };
+      }).catch(function (err) {
+        idx += 1;
+        if (idx < candidates.length) {
+          return attempt();
+        }
+        throw err;
       });
+    }
+
+    return attempt();
   }
 
   window.Aether.News = {
