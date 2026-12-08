@@ -266,23 +266,25 @@
 
   // Fetch 20 real-time China domestic news items via Cloudflare Pages Edge /api/cn-news
   // Automatically falls back to direct HTTPS origin if local loopback port was suspended (iOS) or transient error occurs.
-  function fetchDomesticNews() {
+  function fetchDomesticNews(options) {
+    var forceFresh = Boolean(options && options.fresh);
+    var qs = forceFresh ? ('?fresh=1&_t=' + Date.now()) : '';
     var candidates = [];
     var fallbackOrigin = getFallbackBackendOrigin();
     if (isHttpOrigin()) {
-      candidates.push('/api/cn-news');
+      candidates.push('/api/cn-news' + qs);
     }
-    var directUrl = fallbackOrigin + '/api/cn-news';
+    var directUrl = fallbackOrigin + '/api/cn-news' + qs;
     if (!isHttpOrigin() || (window.location && window.location.origin !== fallbackOrigin)) {
       candidates.push(directUrl);
     } else {
       // Same origin retry once for transient mobile radio hiccups
-      candidates.push('/api/cn-news?r=1');
+      candidates.push('/api/cn-news' + (qs ? (qs + '&r=1') : '?r=1'));
     }
 
     var idx = 0;
     function attempt() {
-      return fetchJsonWithTimeout(candidates[idx], 12000).then(function (data) {
+      return fetchJsonWithTimeout(candidates[idx], 14000).then(function (data) {
         if (!data || !data.ok || !Array.isArray(data.items) || !data.items.length) {
           throw new Error('EMPTY_FEED');
         }

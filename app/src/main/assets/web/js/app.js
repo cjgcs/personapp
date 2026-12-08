@@ -1715,7 +1715,7 @@
         persist();
         starBtn.textContent = item.bookmarked ? '★ 已收藏' : '☆ 收藏';
         if (isGlobal) renderWorldSidebar(); else renderNewsView();
-        renderCover();
+        renderCoverView();
         renderMarkdown();
         showToast(item.bookmarked ? '已收藏并纳入每日简报' : '已取消收藏', 'success');
       });
@@ -1772,56 +1772,83 @@
     return limit ? merged.slice(0, Math.max(limit, bookmarkedOrManual.length + freshItems.length)) : merged;
   }
 
+  function formatRefreshClock(ts) {
+    if (!ts) return '';
+    var d = new Date(Number(ts));
+    if (isNaN(d.getTime())) return '';
+    return String(d.getHours()).padStart(2, '0') + ':' +
+      String(d.getMinutes()).padStart(2, '0') + ':' +
+      String(d.getSeconds()).padStart(2, '0');
+  }
+
   function refreshDomesticNews(isManual) {
     if (!News || !News.fetchDomesticNews) return Promise.resolve();
-    if (dom.btnRefreshNews) dom.btnRefreshNews.disabled = true;
-    if (isManual && dom.newsStatusText) {
-      dom.newsStatusText.textContent = '正在从澎湃、中新网、36氪、IT之家等国内源拉取最新 20 条新闻...';
+    var prevBtnText = dom.btnRefreshNews ? dom.btnRefreshNews.textContent : '';
+    if (dom.btnRefreshNews) {
+      dom.btnRefreshNews.disabled = true;
+      if (isManual) dom.btnRefreshNews.textContent = '⏳ 刷新中...';
     }
-    return News.fetchDomesticNews().then(function (res) {
+    if (isManual && dom.newsStatusText) {
+      dom.newsStatusText.textContent = '正在实时拉取澎湃、中新网、36氪、IT之家、少数派最新 20 条国内新闻...';
+    }
+    return News.fetchDomesticNews({ fresh: Boolean(isManual) }).then(function (res) {
       store.news = mergeFreshFeed(store.news, res.items, /^(cn_|nw_|hn_)/, 30);
-      try { localStorage.setItem('aether_cn_news_last_ts', String(Date.now())); } catch (e) {}
+      var nowTs = Date.now();
+      try { localStorage.setItem('aether_cn_news_last_ts', String(nowTs)); } catch (e) {}
       persist();
       renderNewsView();
-      renderCover();
+      renderCoverView();
       renderBriefStrip();
       if (isManual) {
-        var srcTxt = res.sources.length ? ('（来源：' + res.sources.slice(0, 4).join(' / ') + ' 等）') : '';
-        showToast('已更新 ' + res.items.length + ' 条国内每日新闻' + srcTxt, 'success');
+        var srcTxt = res.sources.length ? ('（' + res.sources.slice(0, 4).join(' / ') + ' 等）') : '';
+        showToast('已刷新 ' + res.items.length + ' 条国内每日新闻 ' + formatRefreshClock(nowTs) + srcTxt, 'success');
       }
-    }).catch(function () {
+    }).catch(function (err) {
       renderNewsView();
       if (isManual) {
-        showToast('当前离线或国内新闻接口暂不可用，继续展示本地 20 条国内资讯', 'warn');
+        var reason = (err && err.message) ? ('（' + err.message + '）') : '';
+        showToast('国内新闻刷新失败' + reason + '，继续展示本地 20 条资讯', 'warn');
       }
     }).finally(function () {
-      if (dom.btnRefreshNews) dom.btnRefreshNews.disabled = false;
+      if (dom.btnRefreshNews) {
+        dom.btnRefreshNews.disabled = false;
+        dom.btnRefreshNews.textContent = prevBtnText || '↻ 刷新国内 20 条';
+      }
     });
   }
 
   function refreshGlobalNews(isManual) {
     if (!World || !World.fetchGlobalNews) return Promise.resolve();
-    if (dom.btnRefreshWorld) dom.btnRefreshWorld.disabled = true;
-    return World.fetchGlobalNews().then(function (res) {
+    var prevBtnText = dom.btnRefreshWorld ? dom.btnRefreshWorld.textContent : '';
+    if (dom.btnRefreshWorld) {
+      dom.btnRefreshWorld.disabled = true;
+      if (isManual) dom.btnRefreshWorld.textContent = '⏳ 刷新中...';
+    }
+    return World.fetchGlobalNews({ fresh: Boolean(isManual) }).then(function (res) {
       store.worldEvents = mergeFreshFeed(store.worldEvents, res.items, /^(gn_|ev_)/, 24);
       if (store.worldEvents.length && (!selectedEventId || /^(gn_def_|ev_)/.test(String(selectedEventId)) || !store.worldEvents.some(function (e) { return e.id === selectedEventId; }))) {
         selectedEventId = store.worldEvents[0].id;
       }
-      try { localStorage.setItem('aether_global_news_last_ts', String(Date.now())); } catch (e) {}
+      var nowTs = Date.now();
+      try { localStorage.setItem('aether_global_news_last_ts', String(nowTs)); } catch (e) {}
       persist();
       renderWorldView();
-      renderCover();
+      renderCoverView();
       renderBriefStrip();
       if (isManual) {
-        showToast('已更新 ' + res.items.length + ' 条全球新闻与应对建议', 'success');
+        showToast('已刷新 ' + res.items.length + ' 条全球新闻与建议（' + formatRefreshClock(nowTs) + '）', 'success');
       }
-    }).catch(function () {
+    }).catch(function (err) {
       renderWorldView();
       if (isManual) {
-        showToast('当前离线或全球新闻接口暂不可用，继续展示本地全球新闻与建议', 'warn');
+        var reason = (err && err.message) ? ('（' + err.message + '）') : '';
+        showToast('全球新闻刷新失败' + reason + '，继续展示本地全球新闻与建议', 'warn');
       }
     }).finally(function () {
-      if (dom.btnRefreshWorld) dom.btnRefreshWorld.disabled = false;
+      if (dom.btnRefreshWorld) {
+        dom.btnRefreshWorld.disabled = false;
+        dom.btnRefreshWorld.textContent = prevBtnText || '↻ 刷新全球新闻';
+      }
     });
   }
 
@@ -1961,7 +1988,12 @@
     var limit = (News && News.DISPLAY_LIMIT) || 20;
     var visible = (newsChannel === 'all' && !kw) ? filtered.slice(0, limit) : filtered;
 
-    dom.newsStatusText.textContent = '中国国内每日新闻 · 当前展示 ' + visible.length + ' 条（点击任意新闻卡片查看对应网站链接并跳转）';
+    var lastNewsTs = 0;
+    try { lastNewsTs = Number(localStorage.getItem('aether_cn_news_last_ts') || 0); } catch (e) {}
+    var lastClock = formatRefreshClock(lastNewsTs);
+    dom.newsStatusText.textContent = '中国国内每日新闻 · 当前展示 ' + visible.length + ' 条' +
+      (lastClock ? (' · 最近刷新 ' + lastClock) : '') +
+      '（点击任意新闻卡片查看对应网站链接并跳转）';
     dom.newsGrid.innerHTML = '';
     if (!visible.length) {
       dom.newsGrid.innerHTML = '<div class="todo-empty" style="grid-column:1/-1"><span class="mono">NO NEWS</span>当前筛选或搜索条件下暂无国内新闻</div>';
@@ -2010,7 +2042,7 @@
       });
       card.querySelector('[data-act="star"]').addEventListener('click', function (e) {
         e.stopPropagation();
-        item.bookmarked = !item.bookmarked; persist(); renderNewsView(); renderCover(); renderMarkdown();
+        item.bookmarked = !item.bookmarked; persist(); renderNewsView(); renderCoverView(); renderMarkdown();
         showToast(item.bookmarked ? '已收藏，同步纳入每日 Markdown 简报' : '已取消收藏');
       });
       card.querySelector('[data-act="todo"]').addEventListener('click', function (e) {
@@ -4336,7 +4368,7 @@
       if (!ev.advice && World.generateAdvice) ev.advice = World.generateAdvice(ev);
       store.worldEvents.unshift(ev); selectedEventId = ev.id; persist();
       dom.formAddEvent.reset(); dom.addEventDialog.close();
-      renderWorldView(); renderCover(); renderBriefStrip(); renderMarkdown();
+      renderWorldView(); renderCoverView(); renderBriefStrip(); renderMarkdown();
       if (worldViewport) worldViewport.jumpTo2DForEvent(ev);
       showToast('已添加全球新闻并在地图高亮标注', 'success');
     });
@@ -4374,7 +4406,7 @@
         time: formatHHMM(new Date()), url: dom.nwInUrl.value.trim(), bookmarked: true
       });
       persist(); dom.formAddNews.reset(); dom.addNewsDialog.close();
-      renderNewsView(); renderCover(); renderBriefStrip(); renderMarkdown();
+      renderNewsView(); renderCoverView(); renderBriefStrip(); renderMarkdown();
       showToast('已收录到国内每日新闻并自动收藏', 'success');
     });
 

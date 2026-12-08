@@ -374,22 +374,24 @@
     });
   }
 
-  function fetchGlobalNews() {
+  function fetchGlobalNews(options) {
+    var forceFresh = Boolean(options && options.fresh);
+    var qs = forceFresh ? ('?fresh=1&_t=' + Date.now()) : '';
     var candidates = [];
     var fallbackOrigin = getFallbackBackendOrigin();
     if (isHttpOrigin()) {
-      candidates.push('/api/global-news');
+      candidates.push('/api/global-news' + qs);
     }
-    var directUrl = fallbackOrigin + '/api/global-news';
+    var directUrl = fallbackOrigin + '/api/global-news' + qs;
     if (!isHttpOrigin() || (window.location && window.location.origin !== fallbackOrigin)) {
       candidates.push(directUrl);
     } else {
-      candidates.push('/api/global-news?r=1');
+      candidates.push('/api/global-news' + (qs ? (qs + '&r=1') : '?r=1'));
     }
 
     var idx = 0;
     function attempt() {
-      return fetchJsonWithTimeout(candidates[idx], 12000).then(function (data) {
+      return fetchJsonWithTimeout(candidates[idx], 14000).then(function (data) {
         if (!data || !data.ok || !Array.isArray(data.items) || !data.items.length) {
           throw new Error('EMPTY_FEED');
         }
