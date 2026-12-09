@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=20261207b">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261207b">
   <title>AETHER // 效率与世界简报工作台</title>
-  <link rel="stylesheet" href="css/styles.css?v=20261208e">
+  <link rel="stylesheet" href="css/styles.css?v=20261209a">
 </head>
 <body data-timer-mode="focus" data-timer-state="idle">
   <div class="bg-canvas" aria-hidden="true"></div>
@@ -686,13 +686,19 @@
                 <span class="toggle-track"></span>
                 <span>自动自转</span>
               </label>
-              <span class="world-hint" id="world-stage-hint">拖拽旋转地球 · 点击信标查看全球新闻、建议与原文链接</span>
+              <span class="world-hint" id="world-stage-hint">滚轮放大缩小 · 拖拽旋转/平移 · 放大自动显现国家/省/市</span>
             </div>
           </div>
 
           <div class="geo-canvas-wrap">
             <canvas id="world-globe-canvas" class="geo-canvas" aria-label="3D 地球全球新闻模型"></canvas>
             <canvas id="world-map-canvas" class="geo-canvas hidden" aria-label="2D 平面全球新闻地图"></canvas>
+            <div class="world-zoom-controls" id="world-zoom-controls" aria-label="地图缩放控制">
+              <button type="button" class="world-zoom-btn" id="btn-world-zoom-in" title="放大（也可向上滚动滚轮）">＋</button>
+              <span class="world-zoom-level mono" id="world-zoom-level">1.0×</span>
+              <button type="button" class="world-zoom-btn" id="btn-world-zoom-out" title="缩小（也可向下滚动滚轮）">－</button>
+              <button type="button" class="world-zoom-btn world-zoom-reset" id="btn-world-zoom-reset" title="重置缩放与视野">⌖</button>
+            </div>
             <div class="map-tooltip hidden" id="world-tooltip"></div>
           </div>
 
@@ -1974,17 +1980,18 @@
   </div>
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script defer src="js/almanac.js?v=20261208d"></script>
-  <script defer src="js/world.js?v=20261208d"></script>
-  <script defer src="js/news.js?v=20261208d"></script>
-  <script defer src="js/food.js?v=20261208d"></script>
-  <script defer src="js/rates.js?v=20261208d"></script>
-  <script defer src="js/weather.js?v=20261208d"></script>
-  <script defer src="js/storage.js?v=20261208d"></script>
-  <script defer src="js/sync.js?v=20261208d"></script>
-  <script defer src="js/reminder.js?v=20261208d"></script>
-  <script defer src="js/audio.js?v=20261208d"></script>
-  <script defer src="js/markdown.js?v=20261208d"></script>
-  <script defer src="js/app.js?v=20261208d"></script>
+  <script defer src="js/almanac.js?v=20261209a"></script>
+  <script defer src="js/geo-data.js?v=20261209a"></script>
+  <script defer src="js/world.js?v=20261209a"></script>
+  <script defer src="js/news.js?v=20261209a"></script>
+  <script defer src="js/food.js?v=20261209a"></script>
+  <script defer src="js/rates.js?v=20261209a"></script>
+  <script defer src="js/weather.js?v=20261209a"></script>
+  <script defer src="js/storage.js?v=20261209a"></script>
+  <script defer src="js/sync.js?v=20261209a"></script>
+  <script defer src="js/reminder.js?v=20261209a"></script>
+  <script defer src="js/audio.js?v=20261209a"></script>
+  <script defer src="js/markdown.js?v=20261209a"></script>
+  <script defer src="js/app.js?v=20261209a"></script>
 </body>
 </html>

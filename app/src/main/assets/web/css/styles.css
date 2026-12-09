@@ -5383,3 +5383,65 @@ html[data-theme="dark"] .inc-sum-chip.inc-today strong.tick-flash {
 .cover-nw-item.cover-nw-high {
   border-left: 3px solid #EA4335;
 }
+
+/* ==========================================================================
+   3D Globe & 2D Map Floating Frosted-Glass Zoom Controls
+   ========================================================================== */
+.world-zoom-controls {
+  position: absolute;
+  right: 26px;
+  bottom: 34px;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(59, 130, 246, 0.22);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+[data-theme="dark"] .world-zoom-controls {
+  background: rgba(15, 23, 42, 0.82);
+  border-color: rgba(125, 211, 252, 0.28);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+.world-zoom-btn {
+  width: 30px;
+  height: 28px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.world-zoom-btn:hover {
+  background: var(--g-blue-soft, rgba(66, 133, 244, 0.14));
+  color: var(--g-blue, #4285f4);
+}
+.world-zoom-level {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 1px 0;
+  user-select: none;
+}
+.world-zoom-reset {
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0 0 8px 8px;
+  margin-top: 2px;
+  padding-top: 2px;
+  font-size: 14px;
+}
+.geo-canvas {
+  touch-action: none;
+}

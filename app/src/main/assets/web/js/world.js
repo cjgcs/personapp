@@ -472,60 +472,126 @@
     return { x: cx + x * r, y: cy - y * r, z: z };
   }
 
-  // Shared High-Detail 3D Globe Renderer (used by both Full Stage & Cover Mini-Globe)
+  // Deterministic background starfield for Dark Sapphire Interstellar Globe
+  var BG_STARS = (function () {
+    var arr = [];
+    var s = 1337;
+    function rnd() { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }
+    for (var i = 0; i < 65; i++) {
+      arr.push({ x: rnd(), y: rnd(), r: 0.55 + rnd() * 1.1, a: 0.18 + rnd() * 0.45, tw: rnd() * 6.28 });
+    }
+    return arr;
+  })();
+
+  function getGeoData() {
+    var g = window.Aether && window.Aether.GeoData;
+    if (g && Array.isArray(g.countries) && g.countries.length) return g;
+    return null;
+  }
+
+  // Draw a flat [lng0, lat0, lng1, lat1, ...] ring onto the 3D orthographic sphere
+  function traceFlatRing3D(ctx, flat, rotLng, rotLat, cx, cy, r) {
+    var len = flat.length;
+    if (len < 6) return false;
+    var anyVis = false;
+    var penDown = false;
+    var prevX = 0, prevY = 0;
+    for (var i = 0; i < len; i += 2) {
+      var pt = project3DPoint(flat[i], flat[i + 1], rotLng, rotLat, cx, cy, r);
+      if (pt.z > -0.04) {
+        anyVis = true;
+        if (!penDown) {
+          ctx.moveTo(pt.x, pt.y);
+          penDown = true;
+        } else {
+          // Avoid horizon-wrapping chord jumps
+          if (Math.hypot(pt.x - prevX, pt.y - prevY) > r * 0.55) {
+            ctx.moveTo(pt.x, pt.y);
+          } else {
+            ctx.lineTo(pt.x, pt.y);
+          }
+        }
+        prevX = pt.x;
+        prevY = pt.y;
+      } else {
+        penDown = false;
+      }
+    }
+    return anyVis;
+  }
+
+  // Shared Sapphire Interstellar Glass 3D Globe Renderer (Full Stage & Cover Mini-Globe)
   function renderGlobeFrame(canvas, opts) {
     var info = sizeCanvas(canvas);
     if (!info) return [];
     var ctx = info.ctx, w = info.w, h = info.h;
     var dark = isDarkTheme();
     var mini = Boolean(opts.mini);
+    var zoom = opts.zoom || 1;
 
     ctx.clearRect(0, 0, w, h);
 
     var cx = w * 0.5;
     var cy = h * 0.5;
-    var r = Math.min(w, h) * (mini ? 0.43 : 0.43);
+    var baseR = Math.min(w, h) * (mini ? 0.44 : 0.42);
+    var r = baseR * zoom;
     var rotLng = opts.rotLng;
     var rotLat = opts.rotLat;
     var pulsePhase = opts.pulsePhase || 0;
     var events = opts.events || [];
     var selectedId = opts.selectedId;
     var hoveredId = opts.hoveredId;
+    var geo = getGeoData();
 
-    // 1. Multi-layered Atmospheric Fresnel Halo
-    var halo = ctx.createRadialGradient(cx, cy, r * 0.88, cx, cy, r * 1.24);
+    // 0. Subtle Deep-Space Starfield (dark mode)
+    if (dark && !mini) {
+      ctx.save();
+      for (var si = 0; si < BG_STARS.length; si++) {
+        var st = BG_STARS[si];
+        var sx = st.x * w, sy = st.y * h;
+        if (Math.hypot(sx - cx, sy - cy) < r * 1.03) continue;
+        var alpha = st.a * (0.65 + 0.35 * Math.sin(pulsePhase * Math.PI * 2 + st.tw));
+        ctx.fillStyle = 'rgba(200, 224, 255, ' + alpha.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 1. Multi-layered Sapphire / Cyan Atmospheric Fresnel Halo
+    var halo = ctx.createRadialGradient(cx, cy, r * 0.86, cx, cy, r * 1.28);
     if (dark) {
-      halo.addColorStop(0, 'rgba(66, 133, 244, 0.30)');
-      halo.addColorStop(0.45, 'rgba(18, 181, 203, 0.12)');
-      halo.addColorStop(0.75, 'rgba(52, 168, 83, 0.05)');
-      halo.addColorStop(1, 'rgba(19, 19, 20, 0)');
+      halo.addColorStop(0, 'rgba(56, 152, 255, 0.38)');
+      halo.addColorStop(0.38, 'rgba(34, 211, 238, 0.16)');
+      halo.addColorStop(0.72, 'rgba(66, 133, 244, 0.06)');
+      halo.addColorStop(1, 'rgba(8, 13, 24, 0)');
     } else {
-      halo.addColorStop(0, 'rgba(66, 133, 244, 0.24)');
-      halo.addColorStop(0.5, 'rgba(18, 181, 203, 0.09)');
+      halo.addColorStop(0, 'rgba(59, 130, 246, 0.24)');
+      halo.addColorStop(0.45, 'rgba(56, 189, 248, 0.11)');
       halo.addColorStop(1, 'rgba(244, 247, 252, 0)');
     }
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 1.24, 0, Math.PI * 2);
+    ctx.arc(cx, cy, r * 1.28, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle Satellite Orbit Rings (non-mini)
-    if (!mini) {
+    // Subtle Precision Orbital Bezel Ring (non-mini)
+    if (!mini && zoom <= 1.35) {
       ctx.save();
-      ctx.strokeStyle = dark ? 'rgba(138, 180, 248, 0.14)' : 'rgba(66, 133, 244, 0.14)';
+      ctx.strokeStyle = dark ? 'rgba(125, 211, 252, 0.15)' : 'rgba(59, 130, 246, 0.16)';
       ctx.lineWidth = 1;
-      ctx.setLineDash([4, 6]);
+      ctx.setLineDash([3, 7]);
       ctx.beginPath();
       ctx.arc(cx, cy, r * 1.09, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Degree tick ring around equator outer bezel
       ctx.setLineDash([]);
-      ctx.strokeStyle = dark ? 'rgba(138, 180, 248, 0.22)' : 'rgba(66, 133, 244, 0.20)';
+      ctx.strokeStyle = dark ? 'rgba(125, 211, 252, 0.22)' : 'rgba(59, 130, 246, 0.20)';
       for (var t = 0; t < 36; t++) {
         var ang = degToRad(t * 10);
-        var tr1 = r * 1.03;
-        var tr2 = t % 3 === 0 ? r * 1.07 : r * 1.05;
+        var tr1 = r * 1.025;
+        var tr2 = t % 3 === 0 ? r * 1.065 : r * 1.045;
         ctx.beginPath();
         ctx.moveTo(cx + Math.cos(ang) * tr1, cy + Math.sin(ang) * tr1);
         ctx.lineTo(cx + Math.cos(ang) * tr2, cy + Math.sin(ang) * tr2);
@@ -534,18 +600,18 @@
       ctx.restore();
     }
 
-    // 2. Ocean Sphere with realistic 3D sunlight + limb darkening
-    var oceanGrad = ctx.createRadialGradient(cx - r * 0.36, cy - r * 0.36, r * 0.06, cx, cy, r);
+    // 2. Sapphire Glass Ocean Sphere with Volumetric Sunlight + Limb Darkening
+    var oceanGrad = ctx.createRadialGradient(cx - r * 0.34, cy - r * 0.34, r * 0.05, cx, cy, r);
     if (dark) {
-      oceanGrad.addColorStop(0, '#24436e');
-      oceanGrad.addColorStop(0.45, '#152a48');
-      oceanGrad.addColorStop(0.82, '#0d1a2e');
-      oceanGrad.addColorStop(1, '#070e1a');
+      oceanGrad.addColorStop(0, '#1e4273');
+      oceanGrad.addColorStop(0.38, '#102849');
+      oceanGrad.addColorStop(0.76, '#09182e');
+      oceanGrad.addColorStop(1, '#040a16');
     } else {
-      oceanGrad.addColorStop(0, '#f4f9ff');
-      oceanGrad.addColorStop(0.45, '#d3e6fd');
-      oceanGrad.addColorStop(0.84, '#a6cbf9');
-      oceanGrad.addColorStop(1, '#7fb0f2');
+      oceanGrad.addColorStop(0, '#f7fbff');
+      oceanGrad.addColorStop(0.42, '#d8ebff');
+      oceanGrad.addColorStop(0.80, '#a6cdfa');
+      oceanGrad.addColorStop(1, '#79aef0');
     }
 
     ctx.save();
@@ -555,19 +621,19 @@
     ctx.fill();
     ctx.clip();
 
-    // 3. Fine 15° / 30° Graticule + Highlighted Equator
+    // 3. Fine Graticule + Equator
     var latStep = mini ? 30 : 15;
     var lonStep = mini ? 30 : 15;
 
     for (var lat = -75; lat <= 75; lat += latStep) {
       var isEq = lat === 0;
       ctx.strokeStyle = isEq
-        ? (dark ? 'rgba(253, 214, 99, 0.24)' : 'rgba(249, 171, 0, 0.30)')
-        : (dark ? 'rgba(138, 180, 248, 0.085)' : 'rgba(66, 133, 244, 0.12)');
-      ctx.lineWidth = isEq ? 1.1 : 0.65;
+        ? (dark ? 'rgba(251, 188, 5, 0.22)' : 'rgba(245, 158, 11, 0.26)')
+        : (dark ? 'rgba(147, 197, 253, 0.065)' : 'rgba(59, 130, 246, 0.095)');
+      ctx.lineWidth = isEq ? 1 : 0.55;
       ctx.beginPath();
       var pen = false;
-      for (var lng = -180; lng <= 180; lng += 5) {
+      for (var lng = -180; lng <= 180; lng += 6) {
         var gp = project3DPoint(lng, lat, rotLng, rotLat, cx, cy, r);
         if (gp.z > 0) {
           if (!pen) { ctx.moveTo(gp.x, gp.y); pen = true; }
@@ -579,12 +645,12 @@
 
     for (var lon = -180; lon < 180; lon += lonStep) {
       ctx.strokeStyle = (lon % 30 === 0)
-        ? (dark ? 'rgba(138, 180, 248, 0.11)' : 'rgba(66, 133, 244, 0.14)')
-        : (dark ? 'rgba(138, 180, 248, 0.05)' : 'rgba(66, 133, 244, 0.06)');
-      ctx.lineWidth = lon % 30 === 0 ? 0.75 : 0.5;
+        ? (dark ? 'rgba(147, 197, 253, 0.085)' : 'rgba(59, 130, 246, 0.11)')
+        : (dark ? 'rgba(147, 197, 253, 0.04)' : 'rgba(59, 130, 246, 0.05)');
+      ctx.lineWidth = lon % 30 === 0 ? 0.65 : 0.45;
       ctx.beginPath();
       var pen2 = false;
-      for (var la = -84; la <= 84; la += 5) {
+      for (var la = -84; la <= 84; la += 6) {
         var gp2 = project3DPoint(lon, la, rotLng, rotLat, cx, cy, r);
         if (gp2.z > 0) {
           if (!pen2) { ctx.moveTo(gp2.x, gp2.y); pen2 = true; }
@@ -594,40 +660,150 @@
       ctx.stroke();
     }
 
-    // 4. High-Detail Shaded Continents
+    // 4. Real Precision Country Vector Polygons (Natural Earth 110m)
     var landGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
     if (dark) {
-      landGrad.addColorStop(0, 'rgba(67, 181, 108, 0.42)');
-      landGrad.addColorStop(1, 'rgba(38, 128, 86, 0.28)');
+      landGrad.addColorStop(0, 'rgba(34, 96, 118, 0.72)');
+      landGrad.addColorStop(0.55, 'rgba(24, 72, 92, 0.66)');
+      landGrad.addColorStop(1, 'rgba(16, 48, 68, 0.62)');
     } else {
-      landGrad.addColorStop(0, 'rgba(72, 186, 108, 0.42)');
-      landGrad.addColorStop(1, 'rgba(30, 142, 62, 0.30)');
+      landGrad.addColorStop(0, '#eaf5ee');
+      landGrad.addColorStop(0.55, '#d5ecd9');
+      landGrad.addColorStop(1, '#c0e1c9');
     }
+
     ctx.fillStyle = landGrad;
-    ctx.strokeStyle = dark ? 'rgba(129, 201, 149, 0.72)' : 'rgba(19, 115, 51, 0.62)';
-    ctx.lineWidth = mini ? 0.85 : 1.05;
+    ctx.strokeStyle = dark ? 'rgba(118, 214, 255, 0.42)' : 'rgba(37, 99, 175, 0.36)';
+    ctx.lineWidth = mini ? 0.6 : (zoom > 1.3 ? 0.95 : 0.75);
     ctx.lineJoin = 'round';
 
-    WORLD_POLYGONS.forEach(function (poly) {
-      ctx.beginPath();
-      var anyVis = false;
-      var penDown = false;
-      for (var i = 0; i < poly.length; i++) {
-        var pt = project3DPoint(poly[i][0], poly[i][1], rotLng, rotLat, cx, cy, r);
-        if (pt.z > -0.06) {
-          anyVis = true;
-          if (!penDown) { ctx.moveTo(pt.x, pt.y); penDown = true; }
-          else ctx.lineTo(pt.x, pt.y);
-        } else {
-          penDown = false;
+    if (geo) {
+      for (var ci = 0; ci < geo.countries.length; ci++) {
+        ctx.beginPath();
+        if (traceFlatRing3D(ctx, geo.countries[ci], rotLng, rotLat, cx, cy, r)) {
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
         }
       }
-      if (anyVis) {
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+
+      // 4b. Highlight China 34 Provincial Borders with delicate luminous silk lines
+      ctx.save();
+      ctx.fillStyle = dark ? 'rgba(42, 128, 146, 0.22)' : 'rgba(66, 133, 244, 0.08)';
+      ctx.strokeStyle = dark ? 'rgba(125, 226, 255, 0.62)' : 'rgba(29, 78, 216, 0.44)';
+      ctx.lineWidth = mini ? 0.5 : (zoom > 1.3 ? 0.85 : 0.65);
+      for (var pi = 0; pi < geo.chinaProvinces.length; pi++) {
+        ctx.beginPath();
+        if (traceFlatRing3D(ctx, geo.chinaProvinces[pi], rotLng, rotLat, cx, cy, r)) {
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
       }
-    });
+      ctx.restore();
+    } else {
+      WORLD_POLYGONS.forEach(function (poly) {
+        ctx.beginPath();
+        var anyVis = false, penDown = false;
+        for (var i = 0; i < poly.length; i++) {
+          var pt = project3DPoint(poly[i][0], poly[i][1], rotLng, rotLat, cx, cy, r);
+          if (pt.z > -0.05) {
+            anyVis = true;
+            if (!penDown) { ctx.moveTo(pt.x, pt.y); penDown = true; }
+            else ctx.lineTo(pt.x, pt.y);
+          } else penDown = false;
+        }
+        if (anyVis) { ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      });
+    }
+
+    // 4c. Subtle City Starlight Points + Progressive Country/Province/City Labels on 3D Globe
+    if (geo) {
+      var placed3D = [];
+      function canPlace3D(x, y, bw, bh) {
+        for (var q = 0; q < placed3D.length; q++) {
+          var b = placed3D[q];
+          if (!(x + bw < b.x || x > b.x + b.w || y + bh < b.y || y > b.y + b.h)) return false;
+        }
+        placed3D.push({ x: x, y: y, w: bw, h: bh });
+        return true;
+      }
+
+      // Glowing micro city starlights (Tier 1 cities)
+      ctx.save();
+      for (var k = 0; k < geo.cityLabels.length; k++) {
+        var cItem = geo.cityLabels[k];
+        if (cItem[3] !== 1 && zoom < 1.5) continue;
+        var cp = project3DPoint(cItem[1], cItem[2], rotLng, rotLat, cx, cy, r);
+        if (cp.z <= 0.16) continue;
+        var cAlpha = Math.min(1, (cp.z - 0.16) * 2.2);
+        ctx.fillStyle = dark
+          ? ('rgba(253, 224, 71, ' + (0.68 * cAlpha).toFixed(2) + ')')
+          : ('rgba(37, 99, 235, ' + (0.55 * cAlpha).toFixed(2) + ')');
+        ctx.beginPath();
+        ctx.arc(cp.x, cp.y, mini ? 1.15 : (cItem[3] === 1 ? 1.8 : 1.3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (!mini) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Country labels (always visible at Tier 1; Tier 2 appears at zoom >= 1.2)
+        ctx.font = '600 10.5px "Inter", "Microsoft YaHei UI", sans-serif';
+        for (var cl = 0; cl < geo.countryLabels.length; cl++) {
+          var co = geo.countryLabels[cl];
+          if (co[3] > 1 && zoom < 1.2) continue;
+          // When zoomed into China, hide the giant "中国" label so provinces shine cleanly
+          if (co[0] === '中国' && zoom >= 1.45) continue;
+          var cop = project3DPoint(co[1], co[2], rotLng, rotLat, cx, cy, r);
+          if (cop.z < 0.30) continue;
+          var tw = ctx.measureText(co[0]).width + 8;
+          if (!canPlace3D(cop.x - tw / 2, cop.y - 7, tw, 14)) continue;
+          var aCo = Math.min(0.88, (cop.z - 0.25) * 1.6);
+          ctx.fillStyle = dark
+            ? ('rgba(219, 234, 254, ' + aCo.toFixed(2) + ')')
+            : ('rgba(30, 58, 138, ' + (aCo * 0.85).toFixed(2) + ')');
+          ctx.fillText(co[0], cop.x, cop.y);
+        }
+
+        // China province labels appear smoothly when zoomed in (>= 1.25x)
+        if (zoom >= 1.22) {
+          ctx.font = '600 9.5px "Inter", "Microsoft YaHei UI", sans-serif';
+          for (var pl = 0; pl < geo.provinceLabels.length; pl++) {
+            var pv = geo.provinceLabels[pl];
+            var pvp = project3DPoint(pv[1], pv[2], rotLng, rotLat, cx, cy, r);
+            if (pvp.z < 0.36) continue;
+            var ptw = ctx.measureText(pv[0]).width + 6;
+            if (!canPlace3D(pvp.x - ptw / 2, pvp.y - 6, ptw, 12)) continue;
+            var aPv = Math.min(0.85, (pvp.z - 0.32) * 1.8);
+            ctx.fillStyle = dark
+              ? ('rgba(125, 226, 255, ' + aPv.toFixed(2) + ')')
+              : ('rgba(29, 78, 216, ' + (aPv * 0.85).toFixed(2) + ')');
+            ctx.fillText(pv[0], pvp.x, pvp.y);
+          }
+        }
+
+        // Key city names appear when zoomed >= 1.45x
+        if (zoom >= 1.45) {
+          ctx.font = '500 9px "Inter", "Microsoft YaHei UI", sans-serif';
+          ctx.textAlign = 'left';
+          for (var ct = 0; ct < geo.cityLabels.length; ct++) {
+            var ci2 = geo.cityLabels[ct];
+            if (ci2[3] > 1 && zoom < 1.85) continue;
+            var cip = project3DPoint(ci2[1], ci2[2], rotLng, rotLat, cx, cy, r);
+            if (cip.z < 0.38) continue;
+            var ctw = ctx.measureText(ci2[0]).width + 8;
+            if (!canPlace3D(cip.x + 4, cip.y - 6, ctw, 12)) continue;
+            ctx.fillStyle = dark ? 'rgba(254, 240, 138, 0.88)' : 'rgba(15, 23, 42, 0.78)';
+            ctx.fillText(ci2[0], cip.x + 4, cip.y);
+          }
+        }
+        ctx.restore();
+      }
+    }
 
     // 5. Geodesic Event Arcs + Elevated 3D Beacons
     var visibleItems = [];
@@ -641,12 +817,12 @@
 
     if (visibleItems.length >= 2) {
       ctx.save();
-      ctx.strokeStyle = dark ? 'rgba(253, 214, 99, 0.36)' : 'rgba(66, 133, 244, 0.35)';
-      ctx.lineWidth = mini ? 1 : 1.3;
+      ctx.strokeStyle = dark ? 'rgba(56, 189, 248, 0.42)' : 'rgba(66, 133, 244, 0.36)';
+      ctx.lineWidth = mini ? 1 : 1.35;
       ctx.setLineDash([3, 4]);
-      for (var k = 0; k < Math.min(3, visibleItems.length - 1); k++) {
-        var a = visibleItems[k].p;
-        var b = visibleItems[k + 1].p;
+      for (var ak = 0; ak < Math.min(3, visibleItems.length - 1); ak++) {
+        var a = visibleItems[ak].p;
+        var b = visibleItems[ak + 1].p;
         var mx = (a.x + b.x) / 2;
         var my = (a.y + b.y) / 2 - (mini ? 12 : 26);
         ctx.beginPath();
@@ -664,7 +840,6 @@
       var isSel = ev.id === selectedId;
       var isHov = ev.id === hoveredId;
 
-      // Elevated tip along surface normal
       var nx = (p.x - cx) / r;
       var ny = (p.y - cy) / r;
       var stemLen = mini ? 6 : (isSel || isHov ? 16 : 10);
@@ -673,7 +848,6 @@
 
       pins.push({ id: ev.id, x: tipX, y: tipY, baseX: p.x, baseY: p.y, ev: ev });
 
-      // Base Pulse Ring
       var pulse = (pulsePhase + Math.abs(ev.lat) * 0.03) % 1;
       ctx.beginPath();
       ctx.arc(p.x, p.y, 3 + pulse * (mini ? 9 : (isSel ? 20 : 13)), 0, Math.PI * 2);
@@ -683,7 +857,6 @@
       ctx.stroke();
       ctx.globalAlpha = 1;
 
-      // Base anchor dot + elevated stem
       ctx.beginPath();
       ctx.arc(p.x, p.y, mini ? 2 : 2.8, 0, Math.PI * 2);
       ctx.fillStyle = color;
@@ -696,19 +869,18 @@
       ctx.lineWidth = isSel ? 2 : 1.4;
       ctx.stroke();
 
-      // Glowing Pin Head
       var headR = mini ? (isHov ? 5 : 4) : (isSel || isHov ? 8.5 : 6.5);
       ctx.beginPath();
       ctx.arc(tipX, tipY, headR, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
       ctx.lineWidth = 1.8;
-      ctx.strokeStyle = dark ? '#131314' : '#ffffff';
+      ctx.strokeStyle = dark ? '#0b1220' : '#ffffff';
       ctx.stroke();
 
       if (!mini) {
         ctx.font = '700 8.5px "JetBrains Mono", monospace';
-        ctx.fillStyle = dark ? '#131314' : '#ffffff';
+        ctx.fillStyle = dark ? '#0b1220' : '#ffffff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(item.idx + 1), tipX, tipY + 0.5);
@@ -722,41 +894,43 @@
           var lx = tipX + 12;
           var ly = tipY - 6;
           if (lx + tw + 14 > w - 8) lx = tipX - tw - 22;
-          ctx.fillStyle = dark ? 'rgba(30, 31, 32, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+          ctx.fillStyle = dark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.96)';
           ctx.strokeStyle = color;
           ctx.lineWidth = 1.2;
           roundRect(ctx, lx, ly - 11, tw + 12, 21, 6);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = dark ? '#e8eaed' : '#202124';
+          ctx.fillStyle = dark ? '#f1f5f9' : '#202124';
           ctx.fillText(lbl, lx + 6, ly + 3);
         }
       }
     });
 
-    // Inner atmosphere limb gloss
-    var gloss = ctx.createRadialGradient(cx - r * 0.42, cy - r * 0.42, r * 0.05, cx, cy, r);
-    gloss.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
-    gloss.addColorStop(0.35, 'rgba(255, 255, 255, 0)');
-    gloss.addColorStop(0.82, 'rgba(0, 0, 0, 0)');
-    gloss.addColorStop(1, dark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(25, 103, 210, 0.18)');
+    // Inner atmosphere limb gloss & Fresnel sheen
+    var gloss = ctx.createRadialGradient(cx - r * 0.40, cy - r * 0.40, r * 0.04, cx, cy, r);
+    gloss.addColorStop(0, dark ? 'rgba(186, 230, 253, 0.16)' : 'rgba(255, 255, 255, 0.24)');
+    gloss.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
+    gloss.addColorStop(0.80, 'rgba(0, 0, 0, 0)');
+    gloss.addColorStop(1, dark ? 'rgba(2, 6, 23, 0.48)' : 'rgba(29, 78, 216, 0.18)');
     ctx.fillStyle = gloss;
     ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
 
     ctx.restore();
 
-    // Crisp rim outline
+    // Crisp sapphire glass rim outline
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.strokeStyle = dark ? 'rgba(138, 180, 248, 0.38)' : 'rgba(66, 133, 244, 0.35)';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = dark ? 'rgba(125, 211, 252, 0.46)' : 'rgba(59, 130, 246, 0.42)';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
     return pins;
   }
 
   /* ========================================================================
-     Full Dual-Layer Viewport (Layer 1: 3D Globe -> Click Jumps to Layer 2: 2D Map!)
+     Full Dual-Layer Viewport
+     - Layer 1: Sapphire 3D Globe (drag rotate + wheel zoom + click-to-2D)
+     - Layer 2: Interactive 2D Atlas (wheel zoom 1x-10x, drag pan, pinch, LOD)
      ======================================================================== */
 
   function createViewport(options) {
@@ -773,13 +947,30 @@
     var selectedId = null;
     var hoveredId = null;
 
+    // 3D Globe Camera
     var rotLng = -105;
-    var rotLat = 22;
+    var rotLat = 24;
     var targetRotLng = null;
     var targetRotLat = null;
+    var globeZoom = 1.0;
+    var targetGlobeZoom = 1.0;
     var isDragging = false;
     var dragStartX = 0, dragStartY = 0, dragStartLng = 0, dragStartLat = 0;
     var autoRotate = true;
+
+    // 2D Map Camera (bounds-relative zoom & center)
+    var mapZoom = 1.0;
+    var targetMapZoom = 1.0;
+    var mapCenterLng = 15;
+    var mapCenterLat = 12;
+    var targetMapCenterLng = 15;
+    var targetMapCenterLat = 12;
+    var isMapDragging = false;
+    var mapDragStartX = 0, mapDragStartY = 0;
+    var mapDragStartLng = 0, mapDragStartLat = 0;
+    var activePointers = {};
+    var lastPinchDist = 0;
+
     var animFrame = null;
     var pulsePhase = 0;
     var visible = false;
@@ -787,10 +978,82 @@
     var globePins = [];
     var mapPins = [];
 
+    // Zoom control DOM elements (optional, inside .geo-canvas-wrap)
+    var zoomInBtn = document.getElementById('btn-world-zoom-in');
+    var zoomOutBtn = document.getElementById('btn-world-zoom-out');
+    var zoomResetBtn = document.getElementById('btn-world-zoom-reset');
+    var zoomLabelEl = document.getElementById('world-zoom-level');
+
+    function updateZoomReadout() {
+      if (!zoomLabelEl) return;
+      var z = layer === 'globe' ? targetGlobeZoom : targetMapZoom;
+      zoomLabelEl.textContent = z.toFixed(1) + '×';
+    }
+
+    function getBaseBounds() {
+      var reg = REGIONS[region] || REGIONS.global;
+      return reg.bounds;
+    }
+
+    function computeActive2DBounds(z, cLng, cLat) {
+      var base = getBaseBounds();
+      var baseSpanLng = base[1] - base[0];
+      var baseSpanLat = base[3] - base[2];
+      var spanLng = baseSpanLng / z;
+      var spanLat = baseSpanLat / z;
+
+      var minLng = cLng - spanLng / 2;
+      var maxLng = cLng + spanLng / 2;
+      var minLat = cLat - spanLat / 2;
+      var maxLat = cLat + spanLat / 2;
+
+      // Clamp cleanly inside global [-180, 180] and [-65, 84]
+      if (minLng < -180) { maxLng += (-180 - minLng); minLng = -180; }
+      if (maxLng > 180)  { minLng -= (maxLng - 180); maxLng = 180; }
+      if (minLat < -65)  { maxLat += (-65 - minLat); minLat = -65; }
+      if (maxLat > 84)   { minLat -= (maxLat - 84); maxLat = 84; }
+
+      return [minLng, maxLng, minLat, maxLat];
+    }
+
+    function reset2DCameraForRegion(regKey) {
+      var b = (REGIONS[regKey] || REGIONS.global).bounds;
+      mapZoom = 1.0;
+      targetMapZoom = 1.0;
+      mapCenterLng = (b[0] + b[1]) / 2;
+      mapCenterLat = (b[2] + b[3]) / 2;
+      targetMapCenterLng = mapCenterLng;
+      targetMapCenterLat = mapCenterLat;
+      updateZoomReadout();
+    }
+
+    reset2DCameraForRegion('global');
+
     function project2D(lng, lat, bounds, pad, innerW, innerH) {
       var x = pad.left + ((lng - bounds[0]) / (bounds[1] - bounds[0])) * innerW;
       var y = pad.top + ((bounds[3] - lat) / (bounds[3] - bounds[2])) * innerH;
       return { x: x, y: y };
+    }
+
+    function unproject2D(px, py, bounds, pad, innerW, innerH) {
+      var lng = bounds[0] + ((px - pad.left) / innerW) * (bounds[1] - bounds[0]);
+      var lat = bounds[3] - ((py - pad.top) / innerH) * (bounds[3] - bounds[2]);
+      return { lng: lng, lat: lat };
+    }
+
+    function getMapPad() {
+      return { top: 18, right: 18, bottom: 26, left: 38 };
+    }
+
+    function traceFlatRing2D(ctx, flat, bounds, pad, innerW, innerH) {
+      var len = flat.length;
+      if (len < 6) return;
+      for (var i = 0; i < len; i += 2) {
+        var pt = project2D(flat[i], flat[i + 1], bounds, pad, innerW, innerH);
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.closePath();
     }
 
     function drawFlatMap() {
@@ -798,25 +1061,27 @@
       if (!info) return;
       var ctx = info.ctx, w = info.w, h = info.h;
       var dark = isDarkTheme();
+      var geo = getGeoData();
 
       ctx.clearRect(0, 0, w, h);
 
-      var reg = REGIONS[region] || REGIONS.global;
-      var bounds = reg.bounds;
-      var pad = { top: 20, right: 20, bottom: 26, left: 38 };
-      var innerW = w - pad.left - pad.right;
-      var innerH = h - pad.top - pad.bottom;
+      var bounds = computeActive2DBounds(mapZoom, mapCenterLng, mapCenterLat);
+      var pad = getMapPad();
+      var innerW = Math.max(40, w - pad.left - pad.right);
+      var innerH = Math.max(40, h - pad.top - pad.bottom);
+      var spanLng = bounds[1] - bounds[0];
+      var effScale = 360 / Math.max(10, spanLng); // 1.0 = whole world, ~2.5 = Asia/China, 6+ = city detail
 
-      // Rich Ocean Depth Gradient
+      // Rich Sapphire Ocean Gradient
       var seaGrad = ctx.createLinearGradient(0, pad.top, 0, pad.top + innerH);
       if (dark) {
-        seaGrad.addColorStop(0, '#0e1828');
-        seaGrad.addColorStop(0.5, '#132238');
-        seaGrad.addColorStop(1, '#0c1524');
+        seaGrad.addColorStop(0, '#091426');
+        seaGrad.addColorStop(0.5, '#0f213b');
+        seaGrad.addColorStop(1, '#081222');
       } else {
         seaGrad.addColorStop(0, '#dfeeff');
-        seaGrad.addColorStop(0.5, '#ebf4ff');
-        seaGrad.addColorStop(1, '#d8e9fe');
+        seaGrad.addColorStop(0.5, '#edf5ff');
+        seaGrad.addColorStop(1, '#d6e8fe');
       }
 
       ctx.fillStyle = seaGrad;
@@ -827,11 +1092,11 @@
       roundRect(ctx, pad.left, pad.top, innerW, innerH, 12);
       ctx.clip();
 
-      // Fine Coordinate Grid (15° global / 10° regional) + Equator & Tropics
-      var step = region === 'global' ? 30 : 10;
-      var minorStep = region === 'global' ? 15 : 5;
+      // Adaptive Coordinate Grid based on current zoom span
+      var step = spanLng > 220 ? 30 : (spanLng > 100 ? 15 : (spanLng > 45 ? 10 : (spanLng > 20 ? 5 : 2)));
+      var minorStep = step >= 10 ? step / 2 : step;
 
-      ctx.strokeStyle = dark ? 'rgba(138, 180, 248, 0.055)' : 'rgba(66, 133, 244, 0.075)';
+      ctx.strokeStyle = dark ? 'rgba(125, 211, 252, 0.06)' : 'rgba(59, 130, 246, 0.08)';
       ctx.lineWidth = 0.6;
       for (var mlon = Math.ceil(bounds[0] / minorStep) * minorStep; mlon <= bounds[1]; mlon += minorStep) {
         var mp1 = project2D(mlon, bounds[3], bounds, pad, innerW, innerH);
@@ -849,56 +1114,141 @@
         var eqL = project2D(bounds[0], 0, bounds, pad, innerW, innerH);
         var eqR = project2D(bounds[1], 0, bounds, pad, innerW, innerH);
         ctx.save();
-        ctx.strokeStyle = dark ? 'rgba(253, 214, 99, 0.25)' : 'rgba(249, 171, 0, 0.35)';
+        ctx.strokeStyle = dark ? 'rgba(251, 188, 5, 0.22)' : 'rgba(245, 158, 11, 0.32)';
         ctx.setLineDash([5, 5]);
         ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(eqL.x, eqL.y); ctx.lineTo(eqR.x, eqR.y); ctx.stroke();
         ctx.restore();
       }
 
-      // Subtle Geographic Watermark Labels
-      ctx.font = '700 10px "JetBrains Mono", monospace';
-      ctx.fillStyle = dark ? 'rgba(138, 180, 248, 0.14)' : 'rgba(25, 103, 210, 0.15)';
-      ctx.textAlign = 'center';
-      OCEAN_LABELS.forEach(function (lbl) {
-        if (lbl.lng >= bounds[0] && lbl.lng <= bounds[1] && lbl.lat >= bounds[2] && lbl.lat <= bounds[3]) {
-          var lp = project2D(lbl.lng, lbl.lat, bounds, pad, innerW, innerH);
-          ctx.fillText(lbl.name, lp.x, lp.y);
-        }
-      });
-      ctx.textAlign = 'left';
+      // Subtle Ocean Watermarks
+      if (effScale < 3.5) {
+        ctx.font = '700 10px "JetBrains Mono", monospace';
+        ctx.fillStyle = dark ? 'rgba(125, 211, 252, 0.14)' : 'rgba(37, 99, 235, 0.14)';
+        ctx.textAlign = 'center';
+        OCEAN_LABELS.forEach(function (lbl) {
+          if (lbl.lng >= bounds[0] && lbl.lng <= bounds[1] && lbl.lat >= bounds[2] && lbl.lat <= bounds[3]) {
+            var lp = project2D(lbl.lng, lbl.lat, bounds, pad, innerW, innerH);
+            ctx.fillText(lbl.name, lp.x, lp.y);
+          }
+        });
+        ctx.textAlign = 'left';
+      }
 
-      // High-Detail Continents with subtle elevation drop-shadow
+      // High-Detail Countries + China 34 Provinces
       ctx.save();
-      ctx.shadowColor = dark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(25, 103, 210, 0.16)';
-      ctx.shadowBlur = 6;
-      ctx.shadowOffsetY = 2;
-
       var landFill = ctx.createLinearGradient(0, pad.top, 0, pad.top + innerH);
       if (dark) {
-        landFill.addColorStop(0, '#274434');
-        landFill.addColorStop(1, '#1d3227');
+        landFill.addColorStop(0, '#183b4c');
+        landFill.addColorStop(1, '#122b3a');
       } else {
-        landFill.addColorStop(0, '#d8f0de');
-        landFill.addColorStop(1, '#c3e6cc');
+        landFill.addColorStop(0, '#e6f4ea');
+        landFill.addColorStop(1, '#cfe8d6');
       }
       ctx.fillStyle = landFill;
-      ctx.strokeStyle = dark ? '#6ec886' : '#2e9c4c';
-      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = dark ? 'rgba(118, 214, 255, 0.45)' : 'rgba(37, 99, 175, 0.36)';
+      ctx.lineWidth = effScale > 3 ? 1.1 : 0.85;
       ctx.lineJoin = 'round';
 
-      WORLD_POLYGONS.forEach(function (poly) {
-        ctx.beginPath();
-        for (var i = 0; i < poly.length; i++) {
-          var pt = project2D(poly[i][0], poly[i][1], bounds, pad, innerW, innerH);
-          if (i === 0) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
+      if (geo) {
+        for (var ci = 0; ci < geo.countries.length; ci++) {
+          ctx.beginPath();
+          traceFlatRing2D(ctx, geo.countries[ci], bounds, pad, innerW, innerH);
+          ctx.fill();
+          ctx.stroke();
         }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      });
+
+        // China 34 Provincial Boundaries (crisp sapphire/cyan borders)
+        ctx.fillStyle = dark ? 'rgba(40, 124, 148, 0.24)' : 'rgba(66, 133, 244, 0.08)';
+        ctx.strokeStyle = dark ? 'rgba(125, 226, 255, 0.65)' : 'rgba(29, 78, 216, 0.46)';
+        ctx.lineWidth = effScale > 3 ? 1.05 : 0.72;
+        for (var pi = 0; pi < geo.chinaProvinces.length; pi++) {
+          ctx.beginPath();
+          traceFlatRing2D(ctx, geo.chinaProvinces[pi], bounds, pad, innerW, innerH);
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else {
+        WORLD_POLYGONS.forEach(function (poly) {
+          ctx.beginPath();
+          for (var i = 0; i < poly.length; i++) {
+            var pt = project2D(poly[i][0], poly[i][1], bounds, pad, innerW, innerH);
+            if (i === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+      }
       ctx.restore();
+
+      // Progressive LOD Labels (Country -> Province -> Tier 1 Cities -> Tier 2 Cities)
+      if (geo) {
+        var placedGeo = [];
+        function canPlaceGeo(x, y, bw, bh) {
+          for (var q = 0; q < placedGeo.length; q++) {
+            var b = placedGeo[q];
+            if (!(x + bw < b.x || x > b.x + b.w || y + bh < b.y || y > b.y + b.h)) return false;
+          }
+          placedGeo.push({ x: x, y: y, w: bw, h: bh });
+          return true;
+        }
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // 1. Country names
+        ctx.font = '600 10.5px "Inter", "Microsoft YaHei UI", sans-serif';
+        for (var cl = 0; cl < geo.countryLabels.length; cl++) {
+          var co = geo.countryLabels[cl];
+          if (co[3] > 1 && effScale < 1.55) continue;
+          if (co[0] === '中国' && effScale >= 2.2) continue; // reveal provinces instead
+          if (co[1] < bounds[0] || co[1] > bounds[1] || co[2] < bounds[2] || co[2] > bounds[3]) continue;
+          var cp = project2D(co[1], co[2], bounds, pad, innerW, innerH);
+          var tw = ctx.measureText(co[0]).width + 10;
+          if (!canPlaceGeo(cp.x - tw / 2, cp.y - 7, tw, 14)) continue;
+          ctx.fillStyle = dark ? 'rgba(219, 234, 254, 0.72)' : 'rgba(30, 58, 138, 0.68)';
+          ctx.fillText(co[0], cp.x, cp.y);
+        }
+
+        // 2. China 34 Province names (appear cleanly at effScale >= 1.8)
+        if (effScale >= 1.8) {
+          ctx.font = '600 10px "Inter", "Microsoft YaHei UI", sans-serif';
+          for (var pl = 0; pl < geo.provinceLabels.length; pl++) {
+            var pv = geo.provinceLabels[pl];
+            if (pv[1] < bounds[0] || pv[1] > bounds[1] || pv[2] < bounds[2] || pv[2] > bounds[3]) continue;
+            var pp = project2D(pv[1], pv[2], bounds, pad, innerW, innerH);
+            var ptw = ctx.measureText(pv[0]).width + 8;
+            if (!canPlaceGeo(pp.x - ptw / 2, pp.y - 6, ptw, 12)) continue;
+            ctx.fillStyle = dark ? 'rgba(125, 226, 255, 0.84)' : 'rgba(29, 78, 216, 0.78)';
+            ctx.fillText(pv[0], pp.x, pp.y);
+          }
+        }
+
+        // 3. Key Cities (dots + labels progressively from effScale >= 2.6)
+        if (effScale >= 2.4) {
+          ctx.font = '500 9.5px "Inter", "Microsoft YaHei UI", sans-serif';
+          ctx.textAlign = 'left';
+          for (var ct = 0; ct < geo.cityLabels.length; ct++) {
+            var ci2 = geo.cityLabels[ct];
+            if (ci2[3] > 1 && effScale < 4.2) continue;
+            if (ci2[1] < bounds[0] || ci2[1] > bounds[1] || ci2[2] < bounds[2] || ci2[2] > bounds[3]) continue;
+            var ctp = project2D(ci2[1], ci2[2], bounds, pad, innerW, innerH);
+            // City dot
+            ctx.fillStyle = dark ? 'rgba(253, 224, 71, 0.88)' : 'rgba(37, 99, 235, 0.78)';
+            ctx.beginPath();
+            ctx.arc(ctp.x, ctp.y, ci2[3] === 1 ? 2.2 : 1.7, 0, Math.PI * 2);
+            ctx.fill();
+
+            var ctw = ctx.measureText(ci2[0]).width + 8;
+            if (canPlaceGeo(ctp.x + 4, ctp.y - 6, ctw, 12)) {
+              ctx.fillStyle = dark ? 'rgba(241, 245, 249, 0.86)' : 'rgba(15, 23, 42, 0.78)';
+              ctx.fillText(ci2[0], ctp.x + 5, ctp.y);
+            }
+          }
+        }
+        ctx.restore();
+      }
 
       // Selected Event Precision Targeting Reticle Crosshair
       var selEv = events.find(function (e) { return e.id === selectedId; });
@@ -915,7 +1265,7 @@
         ctx.restore();
       }
 
-      // Draw Coordinate Pins with smart collision avoidance
+      // Draw Event Pins with smart collision avoidance
       mapPins = [];
       var placedLabels = [];
       events.forEach(function (ev, idx) {
@@ -946,11 +1296,11 @@
         ctx.fillStyle = color;
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = dark ? '#131314' : '#ffffff';
+        ctx.strokeStyle = dark ? '#0b1220' : '#ffffff';
         ctx.stroke();
 
         ctx.font = '700 9.5px "JetBrains Mono", monospace';
-        ctx.fillStyle = dark ? '#131314' : '#ffffff';
+        ctx.fillStyle = dark ? '#0b1220' : '#ffffff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(idx + 1), pt.x, pt.y + 0.5);
@@ -977,34 +1327,34 @@
 
         ctx.fillStyle = isSel
           ? color
-          : (dark ? 'rgba(30, 31, 32, 0.90)' : 'rgba(255, 255, 255, 0.94)');
-        ctx.strokeStyle = isSel ? color : (dark ? 'rgba(255,255,255,0.12)' : 'rgba(60,64,67,0.14)');
+          : (dark ? 'rgba(15, 23, 42, 0.90)' : 'rgba(255, 255, 255, 0.94)');
+        ctx.strokeStyle = isSel ? color : (dark ? 'rgba(125,211,252,0.22)' : 'rgba(60,64,67,0.14)');
         ctx.lineWidth = 1;
         roundRect(ctx, lx - 5, ly - 12, boxW, boxH, 5);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = isSel
-          ? (dark ? '#131314' : '#ffffff')
-          : (dark ? '#e8eaed' : '#202124');
+          ? (dark ? '#0b1220' : '#ffffff')
+          : (dark ? '#f1f5f9' : '#202124');
         ctx.fillText(shortLoc, lx, ly);
       });
 
-      // Minimalist Compass Rose Badge (bottom-right inside map)
-      var crX = pad.left + innerW - 26;
-      var crY = pad.top + innerH - 26;
+      // Minimalist Compass Rose Badge (top-right inside map, clear of bottom-right zoom controls)
+      var crX = pad.left + innerW - 24;
+      var crY = pad.top + 26;
       ctx.save();
-      ctx.strokeStyle = dark ? 'rgba(138, 180, 248, 0.35)' : 'rgba(25, 103, 210, 0.35)';
-      ctx.fillStyle = dark ? 'rgba(30, 31, 32, 0.72)' : 'rgba(255, 255, 255, 0.76)';
-      ctx.beginPath(); ctx.arc(crX, crY, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = dark ? 'rgba(125, 211, 252, 0.35)' : 'rgba(25, 103, 210, 0.35)';
+      ctx.fillStyle = dark ? 'rgba(15, 23, 42, 0.74)' : 'rgba(255, 255, 255, 0.80)';
+      ctx.beginPath(); ctx.arc(crX, crY, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#ea4335';
-      ctx.beginPath(); ctx.moveTo(crX, crY - 10); ctx.lineTo(crX - 3.5, crY); ctx.lineTo(crX + 3.5, crY); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = dark ? '#9aa0a6' : '#5f6368';
-      ctx.beginPath(); ctx.moveTo(crX, crY + 10); ctx.lineTo(crX - 3.5, crY); ctx.lineTo(crX + 3.5, crY); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(crX, crY - 9); ctx.lineTo(crX - 3, crY); ctx.lineTo(crX + 3, crY); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = dark ? '#94a3b8' : '#5f6368';
+      ctx.beginPath(); ctx.moveTo(crX, crY + 9); ctx.lineTo(crX - 3, crY); ctx.lineTo(crX + 3, crY); ctx.closePath(); ctx.fill();
       ctx.font = '700 8px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
-      ctx.fillStyle = dark ? '#e8eaed' : '#202124';
-      ctx.fillText('N', crX, crY - 17);
+      ctx.fillStyle = dark ? '#e2e8f0' : '#202124';
+      ctx.fillText('N', crX, crY - 16);
       ctx.restore();
 
       ctx.restore();
@@ -1015,16 +1365,18 @@
       ctx.textAlign = 'center';
       for (var alon = Math.ceil(bounds[0] / step) * step; alon <= bounds[1]; alon += step) {
         var px = project2D(alon, bounds[2], bounds, pad, innerW, innerH).x;
-        ctx.fillText(alon === 0 ? '0°' : (alon > 0 ? alon + '°E' : Math.abs(alon) + '°W'), px, h - 8);
+        var lonLbl = alon === 0 ? '0°' : (alon > 0 ? alon.toFixed(0) + '°E' : Math.abs(alon).toFixed(0) + '°W');
+        ctx.fillText(lonLbl, px, h - 8);
       }
       ctx.textAlign = 'right';
       for (var alat = Math.ceil(bounds[2] / step) * step; alat <= bounds[3]; alat += step) {
         var py = project2D(bounds[0], alat, bounds, pad, innerW, innerH).y;
-        ctx.fillText(alat === 0 ? '0°' : (alat > 0 ? alat + '°N' : Math.abs(alat) + '°S'), pad.left - 6, py + 3);
+        var latLbl = alat === 0 ? '0°' : (alat > 0 ? alat.toFixed(0) + '°N' : Math.abs(alat).toFixed(0) + '°S');
+        ctx.fillText(latLbl, pad.left - 6, py + 3);
       }
       ctx.textAlign = 'left';
 
-      ctx.strokeStyle = dark ? 'rgba(138, 180, 248, 0.25)' : 'rgba(66, 133, 244, 0.25)';
+      ctx.strokeStyle = dark ? 'rgba(125, 211, 252, 0.28)' : 'rgba(59, 130, 246, 0.25)';
       ctx.lineWidth = 1.2;
       roundRect(ctx, pad.left, pad.top, innerW, innerH, 12);
       ctx.stroke();
@@ -1035,6 +1387,9 @@
       pulsePhase = (pulsePhase + 0.012) % 1;
 
       if (layer === 'globe') {
+        globeZoom += (targetGlobeZoom - globeZoom) * 0.16;
+        if (Math.abs(targetGlobeZoom - globeZoom) < 0.002) globeZoom = targetGlobeZoom;
+
         if (targetRotLng !== null && targetRotLat !== null && !isDragging) {
           var diffLng = ((targetRotLng - rotLng + 540) % 360) - 180;
           var diffLat = targetRotLat - rotLat;
@@ -1043,12 +1398,13 @@
           if (Math.abs(diffLng) < 0.3 && Math.abs(diffLat) < 0.3) {
             targetRotLng = null; targetRotLat = null;
           }
-        } else if (autoRotate && !isDragging && !hoveredId) {
-          rotLng = (rotLng + 0.14) % 360;
+        } else if (autoRotate && !isDragging && !hoveredId && globeZoom <= 1.25) {
+          rotLng = (rotLng + 0.12) % 360;
         }
         globePins = renderGlobeFrame(globeCanvas, {
           rotLng: rotLng,
           rotLat: rotLat,
+          zoom: globeZoom,
           pulsePhase: pulsePhase,
           events: events,
           selectedId: selectedId,
@@ -1056,6 +1412,11 @@
           mini: false
         });
       } else {
+        // Smooth camera easing on 2D zoom/pan
+        mapZoom += (targetMapZoom - mapZoom) * 0.22;
+        if (Math.abs(targetMapZoom - mapZoom) < 0.004) mapZoom = targetMapZoom;
+        mapCenterLng += (targetMapCenterLng - mapCenterLng) * 0.22;
+        mapCenterLat += (targetMapCenterLat - mapCenterLat) * 0.22;
         drawFlatMap();
       }
       animFrame = requestAnimationFrame(tick);
@@ -1088,7 +1449,49 @@
       tooltipEl.classList.remove('hidden');
     }
 
-    // Globe Drag & Click-to-2D-Map Drilldown!
+    function zoom2DAtPoint(factor, clientX, clientY) {
+      var rect = mapCanvas.getBoundingClientRect();
+      var pad = getMapPad();
+      var innerW = Math.max(40, rect.width - pad.left - pad.right);
+      var innerH = Math.max(40, rect.height - pad.top - pad.bottom);
+      var px = (clientX !== undefined) ? (clientX - rect.left) : (pad.left + innerW / 2);
+      var py = (clientY !== undefined) ? (clientY - rect.top) : (pad.top + innerH / 2);
+
+      var curBounds = computeActive2DBounds(targetMapZoom, targetMapCenterLng, targetMapCenterLat);
+      var anchor = unproject2D(px, py, curBounds, pad, innerW, innerH);
+
+      var nextZoom = Math.max(1.0, Math.min(10.0, targetMapZoom * factor));
+      if (Math.abs(nextZoom - targetMapZoom) < 0.001) return;
+
+      var base = getBaseBounds();
+      var nextSpanLng = (base[1] - base[0]) / nextZoom;
+      var nextSpanLat = (base[3] - base[2]) / nextZoom;
+      var fracX = (px - pad.left) / innerW;
+      var fracY = (py - pad.top) / innerH;
+
+      var nextMinLng = anchor.lng - fracX * nextSpanLng;
+      var nextMaxLat = anchor.lat + fracY * nextSpanLat;
+
+      targetMapZoom = nextZoom;
+      targetMapCenterLng = nextMinLng + nextSpanLng / 2;
+      targetMapCenterLat = nextMaxLat - nextSpanLat / 2;
+
+      var clamped = computeActive2DBounds(targetMapZoom, targetMapCenterLng, targetMapCenterLat);
+      targetMapCenterLng = (clamped[0] + clamped[1]) / 2;
+      targetMapCenterLat = (clamped[2] + clamped[3]) / 2;
+      updateZoomReadout();
+      ensureRunning();
+    }
+
+    // 3D Globe Drag + Wheel Zoom + Click-to-2D Drilldown
+    globeCanvas.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var factor = e.deltaY < 0 ? 1.14 : (1 / 1.14);
+      targetGlobeZoom = Math.max(0.85, Math.min(2.45, targetGlobeZoom * factor));
+      updateZoomReadout();
+      ensureRunning();
+    }, { passive: false });
+
     globeCanvas.addEventListener('pointerdown', function (e) {
       isDragging = true;
       targetRotLng = null; targetRotLat = null;
@@ -1101,8 +1504,9 @@
       var rect = globeCanvas.getBoundingClientRect();
       var mx = e.clientX - rect.left, my = e.clientY - rect.top;
       if (isDragging) {
-        rotLng = dragStartLng + (e.clientX - dragStartX) * 0.42;
-        rotLat = Math.max(-60, Math.min(60, dragStartLat + (e.clientY - dragStartY) * 0.35));
+        var dragScale = 1 / Math.max(0.85, globeZoom);
+        rotLng = dragStartLng + (e.clientX - dragStartX) * 0.42 * dragScale;
+        rotLat = Math.max(-65, Math.min(65, dragStartLat + (e.clientY - dragStartY) * 0.35 * dragScale));
         if (tooltipEl) tooltipEl.classList.add('hidden');
         return;
       }
@@ -1119,7 +1523,6 @@
         var rect = globeCanvas.getBoundingClientRect();
         var hit = findNearestPin(globePins, e.clientX - rect.left, e.clientY - rect.top, 20);
         if (hit) {
-          // Clicking an event on the 3D Globe immediately jumps into the 2D Flat Map focused on that event!
           jumpTo2DForEvent(hit.ev);
           onSelectEvent(hit.ev);
         }
@@ -1135,38 +1538,146 @@
       setLayer('map');
     });
 
-    // Flat Map Hover & Click (focuses region + selects event)
-    mapCanvas.addEventListener('pointermove', function (e) {
-      var rect = mapCanvas.getBoundingClientRect();
-      var hit = findNearestPin(mapPins, e.clientX - rect.left, e.clientY - rect.top, 20);
-      hoveredId = hit ? hit.id : null;
-      mapCanvas.style.cursor = hit ? 'pointer' : 'default';
-      updateTooltip(hit, e.clientX, e.clientY, mapCanvas.parentElement);
+    // 2D Flat Map: Mouse Wheel Zoom (cursor-centered) + Drag Pan + Pinch Zoom + Click Pin
+    mapCanvas.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var factor = e.deltaY < 0 ? 1.2 : (1 / 1.2);
+      zoom2DAtPoint(factor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    mapCanvas.addEventListener('dblclick', function (e) {
+      zoom2DAtPoint(1.8, e.clientX, e.clientY);
     });
 
     mapCanvas.addEventListener('pointerdown', function (e) {
-      var rect = mapCanvas.getBoundingClientRect();
-      var hit = findNearestPin(mapPins, e.clientX - rect.left, e.clientY - rect.top, 20);
-      if (hit) {
-        selectedId = hit.id;
-        if (region === 'global' && hit.ev.region && REGIONS[hit.ev.region]) {
-          setRegion(hit.ev.region);
-        }
-        onSelectEvent(hit.ev);
-        ensureRunning();
+      activePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ptrIds = Object.keys(activePointers);
+      if (ptrIds.length === 2) {
+        isMapDragging = false;
+        var p1 = activePointers[ptrIds[0]], p2 = activePointers[ptrIds[1]];
+        lastPinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      } else {
+        isMapDragging = true;
+        mapDragStartX = e.clientX;
+        mapDragStartY = e.clientY;
+        mapDragStartLng = targetMapCenterLng;
+        mapDragStartLat = targetMapCenterLat;
       }
+      mapCanvas.setPointerCapture(e.pointerId);
     });
+
+    mapCanvas.addEventListener('pointermove', function (e) {
+      if (activePointers[e.pointerId]) {
+        activePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      }
+      var ptrIds = Object.keys(activePointers);
+      if (ptrIds.length === 2) {
+        var p1 = activePointers[ptrIds[0]], p2 = activePointers[ptrIds[1]];
+        var dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        if (lastPinchDist > 10 && dist > 10) {
+          var ratio = dist / lastPinchDist;
+          if (Math.abs(ratio - 1) > 0.02) {
+            zoom2DAtPoint(ratio, (p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+            lastPinchDist = dist;
+          }
+        }
+        return;
+      }
+
+      var rect = mapCanvas.getBoundingClientRect();
+      if (isMapDragging) {
+        var pad = getMapPad();
+        var innerW = Math.max(40, rect.width - pad.left - pad.right);
+        var innerH = Math.max(40, rect.height - pad.top - pad.bottom);
+        var b = computeActive2DBounds(targetMapZoom, mapDragStartLng, mapDragStartLat);
+        var dLng = ((e.clientX - mapDragStartX) / innerW) * (b[1] - b[0]);
+        var dLat = ((e.clientY - mapDragStartY) / innerH) * (b[3] - b[2]);
+        var clamped = computeActive2DBounds(targetMapZoom, mapDragStartLng - dLng, mapDragStartLat + dLat);
+        targetMapCenterLng = (clamped[0] + clamped[1]) / 2;
+        targetMapCenterLat = (clamped[2] + clamped[3]) / 2;
+        mapCenterLng = targetMapCenterLng;
+        mapCenterLat = targetMapCenterLat;
+        mapCanvas.style.cursor = 'grabbing';
+        if (tooltipEl) tooltipEl.classList.add('hidden');
+        return;
+      }
+
+      var hit = findNearestPin(mapPins, e.clientX - rect.left, e.clientY - rect.top, 20);
+      hoveredId = hit ? hit.id : null;
+      mapCanvas.style.cursor = hit ? 'pointer' : (targetMapZoom > 1.02 ? 'grab' : 'default');
+      updateTooltip(hit, e.clientX, e.clientY, mapCanvas.parentElement);
+    });
+
+    function endMapPointer(e) {
+      delete activePointers[e.pointerId];
+      if (Object.keys(activePointers).length < 2) lastPinchDist = 0;
+      if (isMapDragging) {
+        var moved = Math.hypot(e.clientX - mapDragStartX, e.clientY - mapDragStartY);
+        isMapDragging = false;
+        if (moved < 6) {
+          var rect = mapCanvas.getBoundingClientRect();
+          var hit = findNearestPin(mapPins, e.clientX - rect.left, e.clientY - rect.top, 20);
+          if (hit) {
+            selectedId = hit.id;
+            onSelectEvent(hit.ev);
+            ensureRunning();
+          }
+        }
+      }
+    }
+    mapCanvas.addEventListener('pointerup', endMapPointer);
+    mapCanvas.addEventListener('pointercancel', endMapPointer);
 
     mapCanvas.addEventListener('pointerleave', function () {
       hoveredId = null;
       if (tooltipEl) tooltipEl.classList.add('hidden');
     });
 
+    // Floating Zoom Controls (+ / - / Reset)
+    if (zoomInBtn) {
+      zoomInBtn.addEventListener('click', function () {
+        if (layer === 'globe') {
+          targetGlobeZoom = Math.min(2.45, targetGlobeZoom * 1.25);
+          updateZoomReadout();
+          ensureRunning();
+        } else {
+          zoom2DAtPoint(1.45);
+        }
+      });
+    }
+    if (zoomOutBtn) {
+      zoomOutBtn.addEventListener('click', function () {
+        if (layer === 'globe') {
+          targetGlobeZoom = Math.max(0.85, targetGlobeZoom / 1.25);
+          updateZoomReadout();
+          ensureRunning();
+        } else {
+          zoom2DAtPoint(1 / 1.45);
+        }
+      });
+    }
+    if (zoomResetBtn) {
+      zoomResetBtn.addEventListener('click', function () {
+        if (layer === 'globe') {
+          targetGlobeZoom = 1.0;
+          var c = (REGIONS[region] || REGIONS.global).center;
+          targetRotLng = -c[0];
+          targetRotLat = c[1];
+          updateZoomReadout();
+          ensureRunning();
+        } else {
+          reset2DCameraForRegion(region);
+          ensureRunning();
+        }
+      });
+    }
+
     function setLayer(nextLayer) {
       layer = nextLayer === 'map' ? 'map' : 'globe';
       globeCanvas.classList.toggle('hidden', layer !== 'globe');
       mapCanvas.classList.toggle('hidden', layer !== 'map');
       if (tooltipEl) tooltipEl.classList.add('hidden');
+      updateZoomReadout();
       onLayerChange(layer);
       ensureRunning();
     }
@@ -1178,6 +1689,7 @@
         targetRotLng = -c[0];
         targetRotLat = c[1];
       }
+      reset2DCameraForRegion(region);
       onRegionChange(region);
       ensureRunning();
     }
@@ -1187,6 +1699,14 @@
       selectedId = ev.id;
       var targetRegion = (ev.region && REGIONS[ev.region]) ? ev.region : 'global';
       region = targetRegion;
+      reset2DCameraForRegion(region);
+      // Gently focus on the selected event in 2D map
+      targetMapZoom = targetRegion === 'global' ? 2.2 : 1.6;
+      targetMapCenterLng = ev.lng;
+      targetMapCenterLat = ev.lat;
+      var clamped = computeActive2DBounds(targetMapZoom, targetMapCenterLng, targetMapCenterLat);
+      targetMapCenterLng = (clamped[0] + clamped[1]) / 2;
+      targetMapCenterLat = (clamped[2] + clamped[3]) / 2;
       onRegionChange(region);
       setLayer('map');
     }
@@ -1240,7 +1760,8 @@
       if (!hoveredId) rotLng = (rotLng + 0.22) % 360;
       pins = renderGlobeFrame(canvas, {
         rotLng: rotLng,
-        rotLat: 20,
+        rotLat: 22,
+        zoom: 1.0,
         pulsePhase: pulsePhase,
         events: events,
         hoveredId: hoveredId,
