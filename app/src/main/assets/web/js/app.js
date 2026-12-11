@@ -125,6 +125,8 @@
     dom.syncPillText = $('sync-pill-text');
     dom.btnClearDemo = $('btn-clear-demo');
     dom.btnToggleTheme = $('btn-toggle-theme');
+    dom.themePickerWrap = $('theme-picker-wrap');
+    dom.themePickerMenu = $('theme-picker-menu');
     dom.btnEnterHud = $('btn-enter-hud');
     dom.btnOpenSettings = $('btn-open-settings');
 
@@ -624,15 +626,58 @@
      Theme & Multi-Page Navigation (Grand Cover <-> 4 Secondary Pages)
      ======================================================================== */
 
+  var VISUAL_STYLE_MAP = {
+    'classic-light': { theme: 'light', style: 'classic', label: '经典亮彩（默认）' },
+    'classic-dark':  { theme: 'dark',  style: 'classic', label: '经典暗夜模式' },
+    'pop':           { theme: 'light', style: 'pop',     label: 'A · 潮酷新粗野主义' },
+    'glass':         { theme: 'dark',  style: 'glass',   label: 'B · 苹果空间玻璃态' },
+    'te':            { theme: 'light', style: 'te',      label: 'C · TE 工业掌机' }
+  };
+
+  function resolveVisualStyleKey(rawKey, fallbackTheme) {
+    if (rawKey && VISUAL_STYLE_MAP[rawKey]) return rawKey;
+    return fallbackTheme === 'dark' ? 'classic-dark' : 'classic-light';
+  }
+
+  function applyVisualStyle(styleKey) {
+    var key = resolveVisualStyleKey(styleKey, store.settings && store.settings.theme);
+    var cfg = VISUAL_STYLE_MAP[key];
+    document.documentElement.dataset.theme = cfg.theme;
+    document.documentElement.dataset.style = cfg.style;
+    if (store.settings) {
+      store.settings.theme = cfg.theme;
+      store.settings.visualStyle = key;
+    }
+    try { localStorage.setItem('aether_visual_style', key); } catch (e) {}
+
+    if (dom.btnToggleTheme) {
+      var sun = dom.btnToggleTheme.querySelector('.icon-sun');
+      var moon = dom.btnToggleTheme.querySelector('.icon-moon');
+      if (sun && moon) {
+        sun.classList.toggle('hidden', cfg.theme === 'dark');
+        moon.classList.toggle('hidden', cfg.theme !== 'dark');
+      }
+      dom.btnToggleTheme.dataset.activeStyle = key;
+    }
+    if (dom.themePickerMenu) {
+      dom.themePickerMenu.querySelectorAll('.theme-opt').forEach(function (opt) {
+        var isAct = opt.dataset.visualStyle === key;
+        opt.classList.toggle('active', isAct);
+        opt.setAttribute('aria-checked', String(isAct));
+      });
+    }
+    return cfg;
+  }
+
   function applyTheme(theme) {
-    var t = theme === 'dark' ? 'dark' : 'light';
-    document.documentElement.dataset.theme = t;
-    store.settings.theme = t;
-    var sun = dom.btnToggleTheme.querySelector('.icon-sun');
-    var moon = dom.btnToggleTheme.querySelector('.icon-moon');
-    if (sun && moon) {
-      sun.classList.toggle('hidden', t === 'dark');
-      moon.classList.toggle('hidden', t !== 'dark');
+    var saved = (store.settings && store.settings.visualStyle) || '';
+    if (!saved) {
+      try { saved = localStorage.getItem('aether_visual_style') || ''; } catch (e) {}
+    }
+    if (saved && VISUAL_STYLE_MAP[saved]) {
+      applyVisualStyle(saved);
+    } else {
+      applyVisualStyle(theme === 'dark' ? 'classic-dark' : 'classic-light');
     }
   }
 
@@ -4079,13 +4124,57 @@
       else toggleTimer();
     });
 
-    dom.btnToggleTheme.addEventListener('click', function () {
-      var next = store.settings.theme === 'dark' ? 'light' : 'dark';
-      applyTheme(next); persist();
-      if (activeView === 'world') renderWorldView();
-      if (activeView === 'cover') renderCoverView();
-      if (activeView === 'food' && foodWheel) foodWheel.draw();
-      showToast(next === 'dark' ? '已切换为谷歌暗夜多彩模式' : '已切换为谷歌亮彩白昼模式');
+    if (dom.themePickerMenu && dom.themePickerMenu.parentNode !== document.body) {
+      document.body.appendChild(dom.themePickerMenu);
+    }
+
+    function positionThemePicker() {
+      if (!dom.btnToggleTheme || !dom.themePickerMenu) return;
+      var r = dom.btnToggleTheme.getBoundingClientRect();
+      var menuW = Math.min(268, window.innerWidth - 24);
+      var left = Math.min(window.innerWidth - menuW - 12, Math.max(12, r.right - menuW));
+      dom.themePickerMenu.style.top = (r.bottom + 8) + 'px';
+      dom.themePickerMenu.style.left = left + 'px';
+      dom.themePickerMenu.style.right = 'auto';
+    }
+
+    function closeThemePicker() {
+      if (!dom.themePickerMenu) return;
+      dom.themePickerMenu.classList.add('hidden');
+      if (dom.btnToggleTheme) dom.btnToggleTheme.setAttribute('aria-expanded', 'false');
+    }
+
+    dom.btnToggleTheme.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!dom.themePickerMenu) return;
+      var willOpen = dom.themePickerMenu.classList.contains('hidden');
+      if (willOpen) positionThemePicker();
+      dom.themePickerMenu.classList.toggle('hidden', !willOpen);
+      dom.btnToggleTheme.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    if (dom.themePickerMenu) {
+      dom.themePickerMenu.addEventListener('click', function (e) {
+        var opt = e.target.closest('.theme-opt[data-visual-style]');
+        if (!opt) return;
+        var key = opt.dataset.visualStyle;
+        var cfg = applyVisualStyle(key);
+        persist();
+        closeThemePicker();
+        if (activeView === 'world') renderWorldView();
+        if (activeView === 'cover') renderCoverView();
+        if (activeView === 'food' && foodWheel) foodWheel.draw();
+        showToast('已切换风格：' + cfg.label, 'success');
+      });
+    }
+
+    document.addEventListener('click', function (e) {
+      if (!dom.themePickerWrap || !dom.themePickerMenu || dom.themePickerMenu.classList.contains('hidden')) return;
+      if (!dom.themePickerWrap.contains(e.target) && !dom.themePickerMenu.contains(e.target)) closeThemePicker();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeThemePicker();
     });
 
     // Date Switcher

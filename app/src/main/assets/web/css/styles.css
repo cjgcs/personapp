@@ -5445,3 +5445,459 @@ html[data-theme="dark"] .inc-sum-chip.inc-today strong.tick-flash {
 .geo-canvas {
   touch-action: none;
 }
+
+/* ==========================================================================
+   MULTI-STYLE PICKER POPOVER (Top-Right Theme Switcher)
+   ========================================================================== */
+.theme-picker-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.theme-picker-menu {
+  position: fixed;
+  top: 62px;
+  right: 16px;
+  width: 268px;
+  max-width: calc(100vw - 24px);
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--bg-panel, #ffffff);
+  border: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.12));
+  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.28), 0 2px 8px rgba(15, 23, 42, 0.1);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  animation: themeMenuIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theme-picker-menu.hidden {
+  display: none;
+}
+@keyframes themeMenuIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.theme-picker-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 4px 10px 6px;
+  letter-spacing: 0.04em;
+}
+.theme-picker-divider {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 4px 6px;
+}
+.theme-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+.theme-opt:hover {
+  background: var(--bg-hover, rgba(66, 133, 244, 0.08));
+}
+.theme-opt.active {
+  background: var(--g-blue-soft, rgba(66, 133, 244, 0.12));
+  border-color: rgba(66, 133, 244, 0.35);
+}
+.theme-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(15, 23, 42, 0.16);
+}
+.sw-classic-light {
+  background: linear-gradient(135deg, #ffffff 45%, #e8f0fe 45%, #4285f4 100%);
+}
+.sw-classic-dark {
+  background: linear-gradient(135deg, #131314 50%, #1e293b 50%, #8ab4f8 100%);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+.sw-pop {
+  background: linear-gradient(135deg, #ffe500 50%, #2563eb 50%);
+  border: 2px solid #111111;
+  box-shadow: 2px 2px 0 #111111;
+}
+.sw-glass {
+  background: linear-gradient(135deg, #1d4ed8 0%, #7c3aed 55%, #14b8a6 100%);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.sw-te {
+  background: linear-gradient(135deg, #e5e7eb 48%, #111316 48%, #111316 74%, #ff5500 74%);
+  border-color: #9ca3af;
+}
+.theme-opt-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.theme-opt-text strong {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+.theme-opt-text small {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.theme-opt-check {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--g-blue, #4285f4);
+  opacity: 0;
+}
+.theme-opt.active .theme-opt-check {
+  opacity: 1;
+}
+@media (max-width: 560px) {
+  .theme-picker-menu {
+    right: -46px;
+    width: 252px;
+  }
+}
+
+/* Ambient Aurora Orbs (hidden in classic/pop/te, visible ONLY in glass) */
+.style-aurora-orbs {
+  display: none;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.style-aurora-orbs i {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(88px);
+  opacity: 0.52;
+  animation: aetherOrbDrift 18s ease-in-out infinite alternate;
+}
+.style-aurora-orbs i:nth-child(1) {
+  width: 520px; height: 520px; top: -150px; left: -100px;
+  background: radial-gradient(circle, #3b82f6, #1d4ed8 65%, transparent);
+}
+.style-aurora-orbs i:nth-child(2) {
+  width: 460px; height: 460px; top: 14%; right: -110px;
+  background: radial-gradient(circle, #a855f7, #6d28d9 65%, transparent);
+  animation-delay: -6s;
+}
+.style-aurora-orbs i:nth-child(3) {
+  width: 440px; height: 440px; bottom: -140px; left: 30%;
+  background: radial-gradient(circle, #14b8a6, #0f766e 65%, transparent);
+  animation-delay: -11s;
+}
+@keyframes aetherOrbDrift {
+  0%   { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(32px, 24px) scale(1.08); }
+}
+
+/* ==========================================================================
+   STYLE A: 潮酷新粗野主义 (NEO-BRUTALIST POP)
+   ========================================================================== */
+html[data-style="pop"] {
+  --bg-page: #fffdf2;
+  --bg-panel: #ffffff;
+  --bg-card: #ffffff;
+  --bg-elevated: #fff9db;
+  --bg-hover: #ffe500;
+  --text-primary: #111111;
+  --text-secondary: #222222;
+  --text-muted: #4b5563;
+  --border-subtle: #111111;
+  --border-strong: #111111;
+  --g-blue: #2563eb;
+  --g-red: #ff4d4f;
+  --g-yellow: #ffe500;
+  --g-green: #16a34a;
+  --g-purple: #9333ea;
+}
+html[data-style="pop"] .bg-canvas {
+  background-color: #fffdf2 !important;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.16) 1.2px, transparent 1.2px) !important;
+  background-size: 20px 20px !important;
+}
+html[data-style="pop"] .topbar,
+html[data-style="pop"] .panel,
+html[data-style="pop"] .cover-hero,
+html[data-style="pop"] .cover-income-bar,
+html[data-style="pop"] .cover-rates-bar,
+html[data-style="pop"] .news-card,
+html[data-style="pop"] .modal-box,
+html[data-style="pop"] .theme-picker-menu {
+  border: 2.5px solid #111111 !important;
+  box-shadow: 5px 5px 0 #111111 !important;
+  border-radius: 14px !important;
+}
+html[data-style="pop"] .topbar {
+  background: #ffffff !important;
+}
+html[data-style="pop"] .cover-income-bar {
+  background: #ffe500 !important;
+}
+html[data-style="pop"] .cover-rates-bar {
+  background: #ffffff !important;
+}
+html[data-style="pop"] .cover-card.accent-blue {
+  background: #eff6ff !important;
+}
+html[data-style="pop"] .cover-card.accent-red {
+  background: #ffffff !important;
+}
+html[data-style="pop"] .cover-card.accent-yellow {
+  background: #ecfccb !important;
+}
+html[data-style="pop"] .cover-card.accent-green {
+  background: #f3e8ff !important;
+}
+html[data-style="pop"] .cover-card.accent-purple {
+  background: #ffe4e6 !important;
+}
+html[data-style="pop"] .cover-card:hover,
+html[data-style="pop"] .news-card:hover {
+  transform: translate(-2px, -2px) !important;
+  box-shadow: 7px 7px 0 #111111 !important;
+}
+html[data-style="pop"] .btn-primary,
+html[data-style="pop"] .btn-income-add,
+html[data-style="pop"] .enter-chip,
+html[data-style="pop"] .nav-tab.active,
+html[data-style="pop"] .layer-btn.active {
+  background: #ffe500 !important;
+  color: #111111 !important;
+  border: 2px solid #111111 !important;
+  box-shadow: 3px 3px 0 #111111 !important;
+  font-weight: 800 !important;
+}
+html[data-style="pop"] .btn-primary:active,
+html[data-style="pop"] .btn-income-add:active,
+html[data-style="pop"] .enter-chip:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 1px 1px 0 #111111 !important;
+}
+html[data-style="pop"] .brand-title {
+  background: #111111;
+  color: #ffe500 !important;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+html[data-style="pop"] .mobile-bottom-nav {
+  background: #ffe500 !important;
+  border-top: 3px solid #111111 !important;
+}
+
+/* ==========================================================================
+   STYLE B: 苹果空间玻璃态 (APPLE SPATIAL LIQUID GLASS)
+   ========================================================================== */
+html[data-style="glass"] {
+  --bg-page: #090e1f;
+  --bg-panel: rgba(255, 255, 255, 0.075);
+  --bg-card: rgba(255, 255, 255, 0.065);
+  --bg-elevated: rgba(255, 255, 255, 0.11);
+  --bg-hover: rgba(255, 255, 255, 0.13);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --border-subtle: rgba(255, 255, 255, 0.16);
+  --border-strong: rgba(255, 255, 255, 0.34);
+  --g-blue: #60a5fa;
+  --g-purple: #c084fc;
+  --g-green: #2dd4bf;
+}
+html[data-style="glass"] .bg-canvas {
+  background: #090e1f !important;
+  background-image: none !important;
+}
+html[data-style="glass"] .style-aurora-orbs {
+  display: block;
+}
+html[data-style="glass"] .topbar,
+html[data-style="glass"] .panel,
+html[data-style="glass"] .cover-hero,
+html[data-style="glass"] .cover-income-bar,
+html[data-style="glass"] .cover-rates-bar,
+html[data-style="glass"] .news-card,
+html[data-style="glass"] .modal-box,
+html[data-style="glass"] .theme-picker-menu,
+html[data-style="glass"] .mobile-bottom-nav {
+  background: rgba(255, 255, 255, 0.075) !important;
+  border: 1px solid rgba(255, 255, 255, 0.17) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 20px 44px rgba(3, 7, 18, 0.42) !important;
+  backdrop-filter: blur(26px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
+}
+html[data-style="glass"] .panel,
+html[data-style="glass"] .cover-hero,
+html[data-style="glass"] .cover-income-bar,
+html[data-style="glass"] .cover-rates-bar,
+html[data-style="glass"] .news-card,
+html[data-style="glass"] .modal-box {
+  border-radius: 24px !important;
+}
+html[data-style="glass"] .theme-picker-menu {
+  background: rgba(15, 23, 48, 0.88) !important;
+}
+html[data-style="glass"] .cover-card:hover,
+html[data-style="glass"] .news-card:hover {
+  background: rgba(255, 255, 255, 0.115) !important;
+  border-color: rgba(255, 255, 255, 0.34) !important;
+  transform: translateY(-2px);
+}
+html[data-style="glass"] .btn-primary,
+html[data-style="glass"] .nav-tab.active,
+html[data-style="glass"] .layer-btn.active {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.85), rgba(139, 92, 246, 0.85)) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  box-shadow: 0 8px 22px rgba(59, 130, 246, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+}
+html[data-style="glass"] .cover-news-item,
+html[data-style="glass"] .cover-world-item,
+html[data-style="glass"] .todo-item,
+html[data-style="glass"] .inc-sum-chip,
+html[data-style="glass"] .income-ticker-slot {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #e2e8f0 !important;
+}
+html[data-style="glass"] .todo-item *,
+html[data-style="glass"] .income-ticker-slot * {
+  color: #e2e8f0 !important;
+}
+html[data-style="glass"] .toast {
+  background: rgba(15, 23, 48, 0.92) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  backdrop-filter: blur(16px);
+}
+
+/* ==========================================================================
+   STYLE C: Teenage Engineering 工业掌机 (TE OP-1 INDUSTRIAL HARDWARE)
+   ========================================================================== */
+html[data-style="te"] {
+  --bg-page: #d2d5da;
+  --bg-panel: #f2f3f5;
+  --bg-card: #f6f7f9;
+  --bg-elevated: #e7e9ed;
+  --bg-hover: #e2e5ea;
+  --text-primary: #181a1d;
+  --text-secondary: #374151;
+  --text-muted: #6b7280;
+  --border-subtle: #c5c9d0;
+  --border-strong: #9ca3af;
+  --g-blue: #ff5500;
+  --g-red: #e11d48;
+  --g-yellow: #ff5500;
+  --g-green: #059669;
+  --g-purple: #181a1d;
+}
+html[data-style="te"] .bg-canvas {
+  background: linear-gradient(180deg, #dcdfe4 0%, #c8ccd2 100%) !important;
+  background-image: none !important;
+}
+html[data-style="te"] .topbar,
+html[data-style="te"] .panel,
+html[data-style="te"] .news-card,
+html[data-style="te"] .modal-box,
+html[data-style="te"] .theme-picker-menu {
+  background: #f3f4f6 !important;
+  border: 1px solid #c4c8cf !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 1px 0 #ffffff, 0 4px 0 #bcc0c8, 0 10px 24px rgba(0, 0, 0, 0.08) !important;
+}
+/* Recessed Pure-Black OLED Display Strips & Globe Stage */
+html[data-style="te"] .cover-income-bar,
+html[data-style="te"] .cover-rates-bar {
+  background: #121417 !important;
+  color: #f3f4f6 !important;
+  border: 2.5px solid #2b2f36 !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.85), 0 2px 0 #ffffff !important;
+}
+html[data-style="te"] .cover-income-bar *,
+html[data-style="te"] .cover-rates-bar * {
+  color: #e5e7eb;
+}
+html[data-style="te"] .cover-income-bar strong,
+html[data-style="te"] #cover-inc-today {
+  color: #ff6b2b !important;
+}
+html[data-style="te"] .cover-rates-bar strong {
+  color: #34d399 !important;
+}
+html[data-style="te"] .cover-income-bar .income-bar-lead,
+html[data-style="te"] .cover-rates-bar .rates-bar-lead,
+html[data-style="te"] .cover-rates-bar .cover-rates-strip > *,
+html[data-style="te"] .inc-sum-chip,
+html[data-style="te"] .income-ticker-slot,
+html[data-style="te"] .rate-chip {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: #f3f4f6 !important;
+}
+html[data-style="te"] .cover-income-bar .enter-chip,
+html[data-style="te"] .cover-rates-bar .enter-chip {
+  background: #23262c !important;
+  color: #f3f4f6 !important;
+  border-color: #3a3f49 !important;
+  box-shadow: 0 2px 0 #090a0c !important;
+}
+html[data-style="te"] .geo-canvas-wrap {
+  background: #101215 !important;
+  border: 3px solid #2b2f36 !important;
+  border-radius: 16px !important;
+  box-shadow: inset 0 6px 22px rgba(0, 0, 0, 0.85) !important;
+}
+/* Signature TE Safety-Orange 3D Mechanical Keycaps */
+html[data-style="te"] .btn-primary,
+html[data-style="te"] .btn-income-add,
+html[data-style="te"] .layer-btn.active {
+  background: linear-gradient(180deg, #ff6419 0%, #ee4b00 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #cc3f00 !important;
+  box-shadow: 0 3px 0 #a33200, inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+}
+html[data-style="te"] .btn-primary:active,
+html[data-style="te"] .btn-income-add:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 1px 0 #a33200 !important;
+}
+html[data-style="te"] .nav-tab.active {
+  background: #1f2228 !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 0 #0d0e11 !important;
+  border-radius: 9px !important;
+}
+html[data-style="te"] .enter-chip,
+html[data-style="te"] .btn-secondary {
+  background: #ffffff !important;
+  color: #181a1d !important;
+  border: 1px solid #c2c6ce !important;
+  box-shadow: 0 2px 0 #b8bcc4 !important;
+}
+html[data-style="te"] .mobile-bottom-nav {
+  background: #e5e7eb !important;
+  border-top: 2px solid #b8bcc4 !important;
+}
+

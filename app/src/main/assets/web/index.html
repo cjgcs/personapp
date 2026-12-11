@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="light" data-style="classic">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -13,10 +13,12 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=20261207b">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261207b">
   <title>AETHER // 效率与世界简报工作台</title>
-  <link rel="stylesheet" href="css/styles.css?v=20261209a">
+  <link rel="stylesheet" href="css/styles.css?v=20261210a">
 </head>
 <body data-timer-mode="focus" data-timer-state="idle">
-  <div class="bg-canvas" aria-hidden="true"></div>
+  <div class="bg-canvas" aria-hidden="true">
+    <div class="style-aurora-orbs"><i></i><i></i><i></i></div>
+  </div>
 
   <div class="app-shell">
     <!-- Unified Top Navigation Bar -->
@@ -98,10 +100,41 @@
           <span>清空示例</span>
         </button>
 
-        <button type="button" class="icon-btn theme-btn" id="btn-toggle-theme" title="切换谷歌亮彩 / 暗夜模式" aria-label="切换明暗主题">
-          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-          <svg class="icon-moon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-        </button>
+        <div class="theme-picker-wrap" id="theme-picker-wrap">
+          <button type="button" class="icon-btn theme-btn" id="btn-toggle-theme" title="切换页面视觉风格（经典 / 潮酷粗野 / 空间玻璃 / 工业掌机）" aria-label="切换页面视觉风格" aria-haspopup="menu" aria-expanded="false">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+            <svg class="icon-moon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          </button>
+          <div class="theme-picker-menu hidden" id="theme-picker-menu" role="menu" aria-label="选择页面风格">
+            <div class="theme-picker-head">选择界面风格</div>
+            <button type="button" class="theme-opt active" data-visual-style="classic-light" role="menuitemradio" aria-checked="true">
+              <span class="theme-swatch sw-classic-light"></span>
+              <span class="theme-opt-text"><strong>经典亮彩（默认）</strong><small>原版谷歌白昼四色</small></span>
+              <span class="theme-opt-check">✓</span>
+            </button>
+            <button type="button" class="theme-opt" data-visual-style="classic-dark" role="menuitemradio" aria-checked="false">
+              <span class="theme-swatch sw-classic-dark"></span>
+              <span class="theme-opt-text"><strong>经典暗夜</strong><small>原版深空多彩暗夜</small></span>
+              <span class="theme-opt-check">✓</span>
+            </button>
+            <div class="theme-picker-divider"></div>
+            <button type="button" class="theme-opt" data-visual-style="pop" role="menuitemradio" aria-checked="false">
+              <span class="theme-swatch sw-pop"></span>
+              <span class="theme-opt-text"><strong>A · 潮酷新粗野主义</strong><small>波普撞色 · 3px 粗黑硬阴影</small></span>
+              <span class="theme-opt-check">✓</span>
+            </button>
+            <button type="button" class="theme-opt" data-visual-style="glass" role="menuitemradio" aria-checked="false">
+              <span class="theme-swatch sw-glass"></span>
+              <span class="theme-opt-text"><strong>B · 苹果空间玻璃态</strong><small>极光光球 · 28px 磨砂折射</small></span>
+              <span class="theme-opt-check">✓</span>
+            </button>
+            <button type="button" class="theme-opt" data-visual-style="te" role="menuitemradio" aria-checked="false">
+              <span class="theme-swatch sw-te"></span>
+              <span class="theme-opt-text"><strong>C · TE 工业掌机</strong><small>铝灰机身 · OLED 黑屏 · 荧光橙键</small></span>
+              <span class="theme-opt-check">✓</span>
+            </button>
+          </div>
+        </div>
 
         <button type="button" class="btn-hud" id="btn-enter-hud" title="全屏专注 HUD (快捷键 F)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
@@ -1980,18 +2013,18 @@
   </div>
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script defer src="js/almanac.js?v=20261209a"></script>
-  <script defer src="js/geo-data.js?v=20261209a"></script>
-  <script defer src="js/world.js?v=20261209a"></script>
-  <script defer src="js/news.js?v=20261209a"></script>
-  <script defer src="js/food.js?v=20261209a"></script>
-  <script defer src="js/rates.js?v=20261209a"></script>
-  <script defer src="js/weather.js?v=20261209a"></script>
-  <script defer src="js/storage.js?v=20261209a"></script>
-  <script defer src="js/sync.js?v=20261209a"></script>
-  <script defer src="js/reminder.js?v=20261209a"></script>
-  <script defer src="js/audio.js?v=20261209a"></script>
-  <script defer src="js/markdown.js?v=20261209a"></script>
-  <script defer src="js/app.js?v=20261209a"></script>
+  <script defer src="js/almanac.js?v=20261210a"></script>
+  <script defer src="js/geo-data.js?v=20261210a"></script>
+  <script defer src="js/world.js?v=20261210a"></script>
+  <script defer src="js/news.js?v=20261210a"></script>
+  <script defer src="js/food.js?v=20261210a"></script>
+  <script defer src="js/rates.js?v=20261210a"></script>
+  <script defer src="js/weather.js?v=20261210a"></script>
+  <script defer src="js/storage.js?v=20261210a"></script>
+  <script defer src="js/sync.js?v=20261210a"></script>
+  <script defer src="js/reminder.js?v=20261210a"></script>
+  <script defer src="js/audio.js?v=20261210a"></script>
+  <script defer src="js/markdown.js?v=20261210a"></script>
+  <script defer src="js/app.js?v=20261210a"></script>
 </body>
 </html>
