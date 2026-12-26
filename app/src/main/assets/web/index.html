@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=20261207b">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261207b">
   <title>AETHER // 效率与世界简报工作台</title>
-  <link rel="stylesheet" href="css/styles.css?v=20261210a">
+  <link rel="stylesheet" href="css/styles.css?v=20261226a">
 </head>
 <body data-timer-mode="focus" data-timer-state="idle">
   <div class="bg-canvas" aria-hidden="true">
@@ -174,9 +174,9 @@
                   <span class="wx-pop-icon" id="wx-pop-icon" aria-hidden="true">⛅</span>
                   <div>
                     <div class="wx-pop-city-row">
-                      <button type="button" class="wx-pop-city-btn" id="btn-wx-city-name" title="点击切换城市">
-                        <strong id="wx-pop-city">上海</strong>
-                        <span class="wx-loc-tag" id="wx-pop-loc-tag">自动定位</span>
+                      <button type="button" class="wx-pop-city-btn" id="btn-wx-city-name" title="点击切换省/市/县/区">
+                        <strong id="wx-pop-city">定位中</strong>
+                        <span class="wx-loc-tag" id="wx-pop-loc-tag">手机定位</span>
                       </button>
                       <span class="wx-pop-updated mono" id="wx-pop-updated">实时同步</span>
                     </div>
@@ -189,7 +189,7 @@
                 </div>
                 <div class="wx-pop-actions">
                   <button type="button" class="btn-blue-soft btn-xs" id="btn-wx-open-detail" title="进入完整天气详情二级页（风向、AQI、紫外线、日出日落、生活建议）">详情页 →</button>
-                  <button type="button" class="btn-ghost btn-xs" id="btn-wx-city-toggle" title="搜索并切换城市">📍 城市</button>
+                  <button type="button" class="btn-ghost btn-xs" id="btn-wx-city-toggle" title="搜索全国省/市/县/区">📍 城市</button>
                   <button type="button" class="icon-btn-sm" id="btn-wx-refresh" title="立即刷新天气">↻</button>
                   <button type="button" class="icon-btn-sm" id="btn-wx-close" title="关闭天气卡片">✕</button>
                 </div>
@@ -205,9 +205,10 @@
               <!-- Collapsible City Search Drawer -->
               <div class="wx-city-panel hidden" id="wx-city-panel">
                 <div class="wx-city-search-row">
-                  <input type="search" class="wx-city-input" id="wx-city-input" placeholder="输入中/英文城市名（如 北京、成都、东京）..." autocomplete="off">
-                  <button type="button" class="btn-secondary btn-xs" id="btn-wx-auto-loc" title="恢复按当前 IP 自动定位">自动定位</button>
+                  <input type="search" class="wx-city-input" id="wx-city-input" placeholder="搜索全国省/市/县/区（如 海淀、昆山、义乌）..." autocomplete="off">
+                  <button type="button" class="btn-secondary btn-xs" id="btn-wx-auto-loc" title="使用手机定位获取当前位置天气">📍 手机定位</button>
                 </div>
+                <div class="wx-prov-bar" id="wx-prov-bar" aria-label="按省份筛选城市与县区"></div>
                 <div class="wx-city-results" id="wx-city-results"></div>
               </div>
 
@@ -1102,8 +1103,8 @@
               <div class="wx-hero-info">
                 <div class="wx-hero-city-line">
                   <span class="panel-badge badge-blue mono">WEATHER</span>
-                  <h2 class="wx-hero-city" id="wx-page-city">上海</h2>
-                  <span class="wx-loc-tag" id="wx-page-loc-tag">IP 自动定位</span>
+                  <h2 class="wx-hero-city" id="wx-page-city">定位中</h2>
+                  <span class="wx-loc-tag" id="wx-page-loc-tag">手机定位</span>
                   <span class="wx-pop-updated mono" id="wx-page-updated">实时同步</span>
                 </div>
                 <div class="wx-hero-temp-line">
@@ -1117,10 +1118,11 @@
 
             <div class="wx-hero-right">
               <div class="wx-page-search-row">
-                <input type="search" class="wx-city-input" id="wx-page-city-input" placeholder="搜索城市切换（如 北京 / 成都 / 东京）..." autocomplete="off">
-                <button type="button" class="btn-secondary btn-xs" id="btn-wx-page-auto" title="恢复按当前 IP 自动定位">自动定位</button>
+                <input type="search" class="wx-city-input" id="wx-page-city-input" placeholder="搜索全国省/市/县/区（如 海淀 / 昆山 / 义乌）..." autocomplete="off">
+                <button type="button" class="btn-secondary btn-xs" id="btn-wx-page-auto" title="使用手机定位获取当前位置天气">📍 手机定位</button>
                 <button type="button" class="btn-primary btn-xs" id="btn-wx-page-refresh">↻ 刷新</button>
               </div>
+              <div class="wx-prov-bar" id="wx-page-prov-bar" aria-label="按省份筛选城市与县区"></div>
               <div class="wx-city-results wx-page-city-results" id="wx-page-city-results"></div>
             </div>
           </div>
@@ -2019,12 +2021,13 @@
   <script defer src="js/news.js?v=20261210a"></script>
   <script defer src="js/food.js?v=20261210a"></script>
   <script defer src="js/rates.js?v=20261210a"></script>
-  <script defer src="js/weather.js?v=20261210a"></script>
+  <script defer src="js/cn-cities.js?v=20261226a"></script>
+  <script defer src="js/weather.js?v=20261226a"></script>
   <script defer src="js/storage.js?v=20261210a"></script>
   <script defer src="js/sync.js?v=20261210a"></script>
   <script defer src="js/reminder.js?v=20261210a"></script>
   <script defer src="js/audio.js?v=20261210a"></script>
   <script defer src="js/markdown.js?v=20261210a"></script>
-  <script defer src="js/app.js?v=20261210a"></script>
+  <script defer src="js/app.js?v=20261226a"></script>
 </body>
 </html>

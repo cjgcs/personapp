@@ -21,6 +21,7 @@ interface AndroidBridgeCallbacks {
     fun checkAppReleaseUpdate()
     fun downloadAndInstallAppUpdate()
     fun openExternalUrl(url: String)
+    fun requestDeviceLocation(forceFresh: Boolean)
 }
 
 class AndroidJsBridge(private val callbacks: AndroidBridgeCallbacks) {
@@ -120,5 +121,10 @@ class AndroidJsBridge(private val callbacks: AndroidBridgeCallbacks) {
         if (clean.startsWith("http://") || clean.startsWith("https://")) {
             callbacks.openExternalUrl(clean)
         }
+    }
+
+    @JavascriptInterface
+    fun requestDeviceLocation(forceFresh: Boolean) {
+        callbacks.requestDeviceLocation(forceFresh)
     }
 }

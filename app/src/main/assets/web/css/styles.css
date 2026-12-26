@@ -3763,12 +3763,47 @@ html[data-rates-color="intl"] .rt-chg.down { background: var(--g-red-soft); colo
 }
 .wx-city-input:focus { border-color: var(--g-blue); }
 
+.wx-prov-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 3px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.wx-prov-bar::-webkit-scrollbar { display: none; }
+
+.wx-prov-chip {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+.wx-prov-chip:hover {
+  border-color: var(--g-blue);
+  color: var(--g-blue-text);
+}
+.wx-prov-chip.active {
+  background: var(--g-blue);
+  border-color: var(--g-blue);
+  color: #fff;
+}
+
 .wx-city-results {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-height: 120px;
+  max-height: 185px;
   overflow-y: auto;
+  padding-right: 2px;
 }
 
 .wx-city-opt {

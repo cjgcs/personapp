@@ -1,3 +1,4 @@
+import CoreLocation
 import SafariServices
 import UIKit
 import WebKit
@@ -37,6 +38,8 @@ final class WebViewController: UIViewController {
     private var hasScheduledStartupOta: Bool = false
     private var latestReleaseInfo: AppReleaseInfo?
     private var loopbackRetryCount: Int = 0
+    private var locationManager: CLLocationManager?
+    private var pendingLocationRequest: Bool = false
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
         if isSplashShowing {
@@ -543,6 +546,10 @@ extension WebViewController: WKScriptMessageHandler {
                 self?.dispatchNotificationPermissionToWeb(state)
             }
 
+        case "requestDeviceLocation":
+            let forceFresh = (body["forceFresh"] as? Bool) ?? false
+            requestNativeDeviceLocation(forceFresh: forceFresh)
+
         default:
             break
         }
@@ -689,3 +696,114 @@ extension WebViewController: WKUIDelegate {
         present(alert, animated: true)
     }
 }
+
+extension WebViewController: CLLocationManagerDelegate {
+    private func requestNativeDeviceLocation(forceFresh: Bool) {
+        let manager: CLLocationManager
+        if let existing = locationManager {
+            manager = existing
+        } else {
+            let created = CLLocationManager()
+            created.delegate = self
+            created.desiredAccuracy = kCLLocationAccuracyHundredMeters
+            locationManager = created
+            manager = created
+        }
+
+        if !forceFresh, let cached = manager.location, abs(cached.timestamp.timeIntervalSinceNow) < 600 {
+            dispatchLocationSuccessToWeb(cached)
+            return
+        }
+
+        let status = manager.authorizationStatus
+        switch status {
+        case .notDetermined:
+            pendingLocationRequest = true
+            manager.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse, .authorizedAlways:
+            pendingLocationRequest = true
+            manager.requestLocation()
+        case .denied, .restricted:
+            pendingLocationRequest = false
+            dispatchLocationErrorToWeb(
+                code: "PERMISSION_DENIED",
+                message: "未授予位置权限，请在 iPhone「设置 → CJA → 位置」中允许定位或手动选择城市"
+            )
+        @unknown default:
+            pendingLocationRequest = false
+            dispatchLocationErrorToWeb(code: "ERROR", message: "无法获取手机定位状态")
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard pendingLocationRequest else { return }
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            manager.requestLocation()
+        case .denied, .restricted:
+            pendingLocationRequest = false
+            dispatchLocationErrorToWeb(
+                code: "PERMISSION_DENIED",
+                message: "未授予位置权限，请在 iPhone「设置 → CJA → 位置」中允许定位或手动选择城市"
+            )
+        default:
+            break
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard pendingLocationRequest else { return }
+        pendingLocationRequest = false
+        if let loc = locations.last {
+            dispatchLocationSuccessToWeb(loc)
+        } else {
+            dispatchLocationErrorToWeb(code: "UNAVAILABLE", message: "未获取到有效定位坐标")
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        guard pendingLocationRequest else { return }
+        pendingLocationRequest = false
+        if let cached = manager.location {
+            dispatchLocationSuccessToWeb(cached)
+            return
+        }
+        let code = (error as? CLError)?.code == .denied ? "PERMISSION_DENIED" : "ERROR"
+        let msg = code == "PERMISSION_DENIED"
+            ? "未授予位置权限，请在系统设置中允许定位或手动选择城市"
+            : "手机定位失败，请检查定位服务开关或手动选择城市"
+        dispatchLocationErrorToWeb(code: code, message: msg)
+    }
+
+    private func dispatchLocationSuccessToWeb(_ location: CLLocation) {
+        let payload: [String: Any] = [
+            "ok": true,
+            "lat": location.coordinate.latitude,
+            "lon": location.coordinate.longitude,
+            "accuracy": location.horizontalAccuracy,
+            "provider": "ios-corelocation"
+        ]
+        dispatchLocationPayloadToWeb(payload)
+    }
+
+    private func dispatchLocationErrorToWeb(code: String, message: String) {
+        let payload: [String: Any] = [
+            "ok": false,
+            "code": code,
+            "message": message
+        ]
+        dispatchLocationPayloadToWeb(payload)
+    }
+
+    private func dispatchLocationPayloadToWeb(_ payload: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: []),
+              let json = String(data: data, encoding: .utf8) else {
+            return
+        }
+        let js = "window.__aetherOnDeviceLocation && window.__aetherOnDeviceLocation(\(json));"
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+}
+

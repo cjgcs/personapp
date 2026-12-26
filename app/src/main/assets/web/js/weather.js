@@ -1,7 +1,8 @@
 /* ==========================================================================
    AETHER HUB // Real-Time Weather & Rich Detail Engine (Client)
-   - Fetches from Cloudflare Edge /api/weather (IP auto-detect + AQI + Sun + Search)
-   - Direct keyless Open-Meteo fallback for local file:// usage + offline cache
+   - Device GPS / Native Location only (no IP-based geolocation)
+   - Offline China 3,577+ cities/counties/districts index + GPS reverse match
+   - Fetches from Cloudflare Edge /api/weather + direct Open-Meteo fallback
    - 24h SVG temperature curve, Sun Arc SVG, Wind Compass, AQI, UV & 6 Life Advisories
    ========================================================================== */
 
@@ -11,6 +12,7 @@
   window.Aether = window.Aether || {};
 
   var CACHE_KEY = 'aether_weather_cache_v3';
+  var GPS_CACHE_KEY = 'aether_weather_gps_v1';
   var WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
   var HOT_CITIES = [
@@ -320,7 +322,9 @@
 
   var state = {
     data: buildFallbackData(),
-    loading: false
+    loading: false,
+    locStatus: 'idle', // idle | locating | located | denied | disabled | error
+    locMessage: ''
   };
 
   (function hydrateCache() {
@@ -339,6 +343,202 @@
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
     } catch (e) {}
+  }
+
+  function loadGpsCache() {
+    try {
+      var raw = localStorage.getItem(GPS_CACHE_KEY);
+      if (!raw) return null;
+      var p = JSON.parse(raw);
+      if (p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon))) {
+        return p;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function saveGpsCache(loc) {
+    try {
+      if (!loc || !Number.isFinite(Number(loc.lat)) || !Number.isFinite(Number(loc.lon))) return;
+      localStorage.setItem(GPS_CACHE_KEY, JSON.stringify({
+        name: loc.name || '当前位置',
+        admin: loc.admin || '',
+        country: loc.country || '',
+        lat: Number(loc.lat),
+        lon: Number(loc.lon),
+        ts: Date.now()
+      }));
+    } catch (e) {}
+  }
+
+  function resolveCoordToCity(coords) {
+    var lat = Number(coords.lat);
+    var lon = Number(coords.lon);
+    var cn = window.Aether && window.Aether.CnCities;
+    if (cn && typeof cn.findNearest === 'function') {
+      var near = cn.findNearest(lat, lon);
+      if (near) {
+        // Prefer native district name if it's Chinese and within China, otherwise use CnCities nearest district/city
+        var nativeName = String(coords.name || '').trim();
+        var useNative = nativeName && /[\u4e00-\u9fa5]/.test(nativeName) && near.distKm > 18;
+        return Promise.resolve({
+          name: useNative ? nativeName : near.name,
+          admin: near.admin || coords.admin || '',
+          country: near.country || '中国',
+          lat: Number(lat.toFixed(4)),
+          lon: Number(lon.toFixed(4)),
+          auto: true,
+          locSource: coords.provider || 'gps'
+        });
+      }
+    }
+
+    if (coords.name) {
+      return Promise.resolve({
+        name: String(coords.name).trim(),
+        admin: String(coords.admin || '').trim(),
+        country: String(coords.country || '').trim(),
+        lat: Number(lat.toFixed(4)),
+        lon: Number(lon.toFixed(4)),
+        auto: true,
+        locSource: coords.provider || 'gps'
+      });
+    }
+
+    // Overseas keyless reverse geocoding fallback (still purely based on device GPS coords, never IP)
+    return fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + encodeURIComponent(String(lat)) + '&longitude=' + encodeURIComponent(String(lon)) + '&localityLanguage=zh')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var name = (d && (d.locality || d.city || d.principalSubdivision)) || '当前位置';
+        var admin = (d && d.principalSubdivision && d.principalSubdivision !== name) ? d.principalSubdivision : '';
+        var country = (d && d.countryName) || '';
+        return {
+          name: name,
+          admin: admin,
+          country: country,
+          lat: Number(lat.toFixed(4)),
+          lon: Number(lon.toFixed(4)),
+          auto: true,
+          locSource: coords.provider || 'gps'
+        };
+      })
+      .catch(function () {
+        return {
+          name: '当前位置',
+          admin: lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°',
+          country: '',
+          lat: Number(lat.toFixed(4)),
+          lon: Number(lon.toFixed(4)),
+          auto: true,
+          locSource: coords.provider || 'gps'
+        };
+      });
+  }
+
+  function requestBrowserGeolocation(highAccuracy, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+        reject({ code: 'UNAVAILABLE', message: '当前环境不支持设备定位' });
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          if (!pos || !pos.coords) {
+            reject({ code: 'UNAVAILABLE', message: '未获取到定位坐标' });
+            return;
+          }
+          resolve({
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracy: pos.coords.accuracy || 0,
+            provider: 'browser-gps'
+          });
+        },
+        function (err) {
+          var code = 'ERROR';
+          var msg = '获取手机定位失败';
+          if (err && err.code === 1) {
+            code = 'PERMISSION_DENIED';
+            msg = '定位权限被拒绝，请在手机设置中允许位置权限或手动选择城市';
+          } else if (err && err.code === 2) {
+            code = 'LOCATION_DISABLED';
+            msg = '无法获取定位信号，请开启手机定位服务（GPS）';
+          } else if (err && err.code === 3) {
+            code = 'TIMEOUT';
+            msg = '定位超时，请检查定位开关或在窗边重试';
+          }
+          reject({ code: code, message: msg });
+        },
+        {
+          enableHighAccuracy: Boolean(highAccuracy),
+          timeout: timeoutMs || 10000,
+          maximumAge: highAccuracy ? 0 : 180000
+        }
+      );
+    });
+  }
+
+  function getDeviceLocation(options) {
+    options = options || {};
+    state.locStatus = 'locating';
+    state.locMessage = '正在获取手机定位...';
+
+    var rawPromise;
+    if (typeof window.__aetherGetDeviceLocation === 'function') {
+      rawPromise = Promise.resolve().then(function () {
+        return window.__aetherGetDeviceLocation({
+          forceFresh: Boolean(options.forceGps),
+          timeoutMs: options.timeoutMs || 12000
+        });
+      });
+    } else {
+      rawPromise = requestBrowserGeolocation(Boolean(options.forceGps), options.timeoutMs || 10000)
+        .catch(function (err) {
+          if (err && err.code === 'TIMEOUT' && options.forceGps) {
+            return requestBrowserGeolocation(false, 8000);
+          }
+          throw err;
+        });
+    }
+
+    return rawPromise.then(function (coords) {
+      if (!coords || !Number.isFinite(Number(coords.lat)) || !Number.isFinite(Number(coords.lon))) {
+        throw { code: 'UNAVAILABLE', message: '定位坐标无效' };
+      }
+      return resolveCoordToCity(coords).then(function (resolved) {
+        state.locStatus = 'located';
+        state.locMessage = '';
+        saveGpsCache(resolved);
+        return resolved;
+      });
+    }).catch(function (err) {
+      var code = (err && err.code) || 'ERROR';
+      var msg = (err && err.message) || '无法获取手机定位';
+
+      // If temporary timeout/unavailable (NOT permission denied), fall back to recent GPS cache (within 24h) — never IP!
+      if (code !== 'PERMISSION_DENIED' && !options.forceGps) {
+        var cachedGps = loadGpsCache();
+        if (cachedGps && (Date.now() - (cachedGps.ts || 0) < 24 * 3600 * 1000)) {
+          state.locStatus = 'located';
+          state.locMessage = '使用最近一次手机定位';
+          return {
+            name: cachedGps.name,
+            admin: cachedGps.admin,
+            country: cachedGps.country,
+            lat: cachedGps.lat,
+            lon: cachedGps.lon,
+            auto: true,
+            locSource: 'gps-cache'
+          };
+        }
+      }
+
+      if (code === 'PERMISSION_DENIED') state.locStatus = 'denied';
+      else if (code === 'LOCATION_DISABLED') state.locStatus = 'disabled';
+      else state.locStatus = 'error';
+      state.locMessage = msg;
+      throw { code: code, message: msg };
+    });
   }
 
   function extractHHMM(s) {
@@ -432,10 +632,18 @@
     };
   }
 
-  function fetchDirectFallback(customCity) {
-    var loc = (customCity && Number.isFinite(Number(customCity.lat)))
-      ? { name: customCity.name || '上海', admin: customCity.admin || '', country: customCity.country || '', lat: Number(customCity.lat), lon: Number(customCity.lon), auto: false }
-      : { name: '上海', admin: '上海市', country: '中国', lat: 31.2304, lon: 121.4737, auto: true };
+  function fetchDirectFallback(targetLoc) {
+    if (!targetLoc || !Number.isFinite(Number(targetLoc.lat)) || !Number.isFinite(Number(targetLoc.lon))) {
+      return Promise.reject({ code: 'LOCATION_REQUIRED', message: '请开启手机定位或手动选择城市' });
+    }
+    var loc = {
+      name: targetLoc.name || '当前位置',
+      admin: targetLoc.admin || '',
+      country: targetLoc.country || '',
+      lat: Number(targetLoc.lat),
+      lon: Number(targetLoc.lon),
+      auto: Boolean(targetLoc.auto)
+    };
 
     var wxUrl =
       'https://api.open-meteo.com/v1/forecast' +
@@ -459,17 +667,14 @@
     });
   }
 
-  function refresh(customCity) {
-    state.loading = true;
+  function fetchWeatherForLocation(targetLoc) {
     var isHttp = window.location && (window.location.protocol === 'https:' || window.location.protocol === 'http:');
-    var apiUrl = '/api/weather';
-    if (customCity && Number.isFinite(Number(customCity.lat)) && Number.isFinite(Number(customCity.lon))) {
-      apiUrl += '?lat=' + encodeURIComponent(String(customCity.lat)) +
-        '&lon=' + encodeURIComponent(String(customCity.lon)) +
-        '&city=' + encodeURIComponent(String(customCity.name || '')) +
-        '&admin=' + encodeURIComponent(String(customCity.admin || '')) +
-        '&country=' + encodeURIComponent(String(customCity.country || ''));
-    }
+    var apiUrl = '/api/weather?lat=' + encodeURIComponent(String(targetLoc.lat)) +
+      '&lon=' + encodeURIComponent(String(targetLoc.lon)) +
+      '&city=' + encodeURIComponent(String(targetLoc.name || '')) +
+      '&admin=' + encodeURIComponent(String(targetLoc.admin || '')) +
+      '&country=' + encodeURIComponent(String(targetLoc.country || '')) +
+      (targetLoc.auto ? '&auto=1' : '&auto=0');
 
     var req = isHttp
       ? fetch(apiUrl, { headers: { 'Accept': 'application/json' } })
@@ -477,52 +682,120 @@
           .then(function (json) {
             if (!json || !json.ok || !json.current) throw new Error('EDGE_EMPTY');
             json.live = true;
+            json.location = Object.assign({}, json.location || {}, {
+              name: targetLoc.name || (json.location && json.location.name) || '当前位置',
+              admin: targetLoc.admin !== undefined ? targetLoc.admin : (json.location && json.location.admin) || '',
+              country: targetLoc.country !== undefined ? targetLoc.country : (json.location && json.location.country) || '',
+              auto: Boolean(targetLoc.auto)
+            });
             return json;
           })
-          .catch(function () { return fetchDirectFallback(customCity); })
-      : fetchDirectFallback(customCity);
+          .catch(function () { return fetchDirectFallback(targetLoc); })
+      : fetchDirectFallback(targetLoc);
 
-    return req.then(function (data) {
-      state.data = data;
-      state.loading = false;
-      saveCache(data);
-      return data;
-    }).catch(function (err) {
-      state.loading = false;
-      throw err;
-    });
+    return req;
+  }
+
+  function refresh(customCity, options) {
+    state.loading = true;
+    var locPromise;
+    if (customCity && Number.isFinite(Number(customCity.lat)) && Number.isFinite(Number(customCity.lon))) {
+      state.locStatus = 'manual';
+      state.locMessage = '';
+      locPromise = Promise.resolve({
+        name: customCity.name || '已选城市',
+        admin: customCity.admin || '',
+        country: customCity.country || '',
+        lat: Number(customCity.lat),
+        lon: Number(customCity.lon),
+        auto: false
+      });
+    } else {
+      locPromise = getDeviceLocation(options || {});
+    }
+
+    return locPromise
+      .then(fetchWeatherForLocation)
+      .then(function (data) {
+        state.data = data;
+        state.loading = false;
+        saveCache(data);
+        return data;
+      })
+      .catch(function (err) {
+        state.loading = false;
+        throw err;
+      });
+  }
+
+  function getProvinces() {
+    var cn = window.Aether && window.Aether.CnCities;
+    return (cn && Array.isArray(cn.provinces)) ? cn.provinces : [];
+  }
+
+  function getCitiesByProvince(provName) {
+    var cn = window.Aether && window.Aether.CnCities;
+    if (!cn || typeof cn.getByProvince !== 'function') return [];
+    return cn.getByProvince(provName);
   }
 
   function searchCities(query) {
     var kw = String(query || '').trim();
-    if (!kw) return Promise.resolve(HOT_CITIES.slice(0, 8));
+    if (!kw) return Promise.resolve(HOT_CITIES.slice(0, 12));
+
+    var out = [];
+    var cn = window.Aether && window.Aether.CnCities;
+    if (cn && typeof cn.search === 'function') {
+      out = cn.search(kw, 36);
+    }
+
+    // Also include HOT_CITIES overseas matches (e.g. 东京)
+    var low = kw.toLowerCase();
+    HOT_CITIES.forEach(function (c) {
+      if (c.name.toLowerCase().indexOf(low) >= 0 || c.admin.toLowerCase().indexOf(low) >= 0 || c.country.toLowerCase().indexOf(low) >= 0) {
+        var dup = out.some(function (x) { return x.name === c.name && Math.abs(x.lat - c.lat) < 0.25 && Math.abs(x.lon - c.lon) < 0.25; });
+        if (!dup) out.push(c);
+      }
+    });
+
+    // If China offline index already has plenty of hits, return immediately (<2ms)!
+    if (out.length >= 6) {
+      return Promise.resolve(out.slice(0, 36));
+    }
 
     var isHttp = window.location && (window.location.protocol === 'https:' || window.location.protocol === 'http:');
-    var localFallback = function () {
-      var low = kw.toLowerCase();
-      var hits = HOT_CITIES.filter(function (c) {
-        return c.name.toLowerCase().indexOf(low) >= 0 || c.admin.toLowerCase().indexOf(low) >= 0;
-      });
-      return fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(kw) + '&count=6&language=zh&format=json')
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) {
-          var out = hits.slice();
-          if (d && Array.isArray(d.results)) {
-            d.results.forEach(function (item) {
-              var dup = out.some(function (x) { return Math.abs(x.lat - item.latitude) < 0.35 && Math.abs(x.lon - item.longitude) < 0.35; });
-              if (!dup) out.push({ name: item.name, admin: item.admin1 || '', country: item.country || '', lat: Number(item.latitude.toFixed(4)), lon: Number(item.longitude.toFixed(4)) });
+    var mergeRemote = function (items) {
+      if (Array.isArray(items)) {
+        items.forEach(function (item) {
+          var lat = Number(item.lat !== undefined ? item.lat : item.latitude);
+          var lon = Number(item.lon !== undefined ? item.lon : item.longitude);
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+          var dup = out.some(function (x) { return Math.abs(x.lat - lat) < 0.25 && Math.abs(x.lon - lon) < 0.25; });
+          if (!dup) {
+            out.push({
+              name: item.name,
+              admin: item.admin || item.admin1 || '',
+              country: item.country || '',
+              lat: Number(lat.toFixed(4)),
+              lon: Number(lon.toFixed(4))
             });
           }
-          return out.slice(0, 8);
-        })
-        .catch(function () { return hits; });
+        });
+      }
+      return out.slice(0, 36);
     };
 
-    if (!isHttp) return localFallback();
+    if (!isHttp) {
+      return fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(kw) + '&count=8&language=zh&format=json')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { return mergeRemote(d && d.results); })
+        .catch(function () { return out; });
+    }
+
     return fetch('/api/weather?q=' + encodeURIComponent(kw), { headers: { 'Accept': 'application/json' } })
       .then(function (r) { if (!r.ok) throw new Error('SEARCH_' + r.status); return r.json(); })
-      .then(function (d) { return (d && Array.isArray(d.results)) ? d.results : []; })
-      .catch(localFallback);
+      .then(function (d) { return mergeRemote(d && d.results); })
+      .catch(function () { return out; });
   }
 
   function generateWeekSummary(daily) {
@@ -708,7 +981,9 @@
   function getSnapshot() {
     return {
       data: state.data,
-      loading: state.loading
+      loading: state.loading,
+      locStatus: state.locStatus,
+      locMessage: state.locMessage
     };
   }
 
@@ -724,6 +999,8 @@
     generateWeekSummary: generateWeekSummary,
     buildHourlyChartSvg: buildHourlyChartSvg,
     getSnapshot: getSnapshot,
+    getProvinces: getProvinces,
+    getCitiesByProvince: getCitiesByProvince,
     refresh: refresh,
     searchCities: searchCities
   };

@@ -3,17 +3,25 @@ package com.cjgcs.aetherhub
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.provider.Settings
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -26,6 +34,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -36,6 +45,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
@@ -82,6 +92,25 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
             null
         }
         callback.onReceiveValue(uris)
+    }
+
+    private var pendingLocationForceFresh: Boolean = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val activeLocationListeners = mutableListOf<LocationListener>()
+
+    private val locationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val fine = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        val coarse = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (fine || coarse || hasLocationPermission()) {
+            fetchNativeDeviceLocation(pendingLocationForceFresh)
+        } else {
+            dispatchLocationErrorToWeb(
+                code = "PERMISSION_DENIED",
+                message = "未授予位置权限，请在系统设置中允许 CJA 获取位置或手动选择城市"
+            )
+        }
     }
 
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -167,6 +196,7 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
         with(webView.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
+            setGeolocationEnabled(true)
             cacheMode = WebSettings.LOAD_NO_CACHE
             mediaPlaybackRequiresUserGesture = false
             useWideViewPort = true
@@ -252,6 +282,13 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
 
     private fun createWebChromeClient(): WebChromeClient {
         return object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String?,
+                callback: GeolocationPermissions.Callback?
+            ) {
+                callback?.invoke(origin, hasLocationPermission(), false)
+            }
+
             override fun onShowFileChooser(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
@@ -811,7 +848,147 @@ class MainActivity : AppCompatActivity(), AndroidBridgeCallbacks {
         super.onPause()
     }
 
+    private fun hasLocationPermission(): Boolean {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        return fine || coarse
+    }
+
+    override fun requestDeviceLocation(forceFresh: Boolean) {
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            pendingLocationForceFresh = forceFresh
+            if (!hasLocationPermission()) {
+                locationPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
+            } else {
+                fetchNativeDeviceLocation(forceFresh)
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun fetchNativeDeviceLocation(forceFresh: Boolean) {
+        val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (lm == null) {
+            dispatchLocationErrorToWeb("UNAVAILABLE", "当前设备不支持定位服务")
+            return
+        }
+
+        val providers = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(LocationManager.FUSED_PROVIDER)
+            }
+            add(LocationManager.NETWORK_PROVIDER)
+            add(LocationManager.GPS_PROVIDER)
+            add(LocationManager.PASSIVE_PROVIDER)
+        }.filter { provider ->
+            runCatching { lm.allProviders.contains(provider) }.getOrDefault(false)
+        }
+
+        var bestLast: Location? = null
+        for (provider in providers) {
+            val loc = runCatching { lm.getLastKnownLocation(provider) }.getOrNull() ?: continue
+            if (bestLast == null || loc.time > bestLast.time) {
+                bestLast = loc
+            }
+        }
+
+        val nowMs = System.currentTimeMillis()
+        if (!forceFresh && bestLast != null && (nowMs - bestLast.time) in 0L..(10 * 60 * 1000L)) {
+            dispatchLocationSuccessToWeb(bestLast)
+            return
+        }
+
+        val activeProviders = providers.filter { p ->
+            p != LocationManager.PASSIVE_PROVIDER && runCatching { lm.isProviderEnabled(p) }.getOrDefault(false)
+        }
+
+        if (activeProviders.isEmpty()) {
+            if (bestLast != null) {
+                dispatchLocationSuccessToWeb(bestLast)
+            } else {
+                dispatchLocationErrorToWeb("LOCATION_DISABLED", "手机定位服务未开启，请先在系统下拉栏打开定位（GPS）")
+            }
+            return
+        }
+
+        clearActiveLocationListeners(lm)
+        val completed = AtomicBoolean(false)
+
+        val timeoutRunnable = Runnable {
+            if (completed.compareAndSet(false, true)) {
+                clearActiveLocationListeners(lm)
+                if (bestLast != null) {
+                    dispatchLocationSuccessToWeb(bestLast)
+                } else {
+                    dispatchLocationErrorToWeb("TIMEOUT", "手机定位超时，请移动到信号较好位置或手动选择城市")
+                }
+            }
+        }
+        mainHandler.postDelayed(timeoutRunnable, 10_000L)
+
+        for (provider in activeProviders) {
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    if (completed.compareAndSet(false, true)) {
+                        mainHandler.removeCallbacks(timeoutRunnable)
+                        clearActiveLocationListeners(lm)
+                        dispatchLocationSuccessToWeb(location)
+                    }
+                }
+            }
+            activeLocationListeners.add(listener)
+            runCatching {
+                lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun clearActiveLocationListeners(lm: LocationManager?) {
+        val manager = lm ?: (getSystemService(Context.LOCATION_SERVICE) as? LocationManager)
+        activeLocationListeners.forEach { listener ->
+            runCatching { manager?.removeUpdates(listener) }
+        }
+        activeLocationListeners.clear()
+    }
+
+    private fun dispatchLocationSuccessToWeb(location: Location) {
+        if (!::webView.isInitialized) return
+        val payload = JSONObject().apply {
+            put("ok", true)
+            put("lat", location.latitude)
+            put("lon", location.longitude)
+            put("accuracy", location.accuracy.toDouble())
+            put("provider", "android-${location.provider ?: "gps"}")
+        }.toString()
+        val js = "window.__aetherOnDeviceLocation && window.__aetherOnDeviceLocation($payload);"
+        webView.post {
+            webView.evaluateJavascript(js, null)
+        }
+    }
+
+    private fun dispatchLocationErrorToWeb(code: String, message: String) {
+        if (!::webView.isInitialized) return
+        val payload = JSONObject().apply {
+            put("ok", false)
+            put("code", code)
+            put("message", message)
+        }.toString()
+        val js = "window.__aetherOnDeviceLocation && window.__aetherOnDeviceLocation($payload);"
+        webView.post {
+            webView.evaluateJavascript(js, null)
+        }
+    }
+
     override fun onDestroy() {
+        clearActiveLocationListeners(null)
+        mainHandler.removeCallbacksAndMessages(null)
         otaExecutor.shutdownNow()
         releaseExecutor.shutdownNow()
         fileUploadCallback?.onReceiveValue(null)
