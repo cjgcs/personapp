@@ -63,19 +63,21 @@ class AppReleaseUpdater(private val context: Context) {
         val cleanOrigin = backendOrigin.trimEnd('/')
         val proxyEndpoint = "$cleanOrigin/api/app-release"
 
-        val primary = runCatching { fetchFromCloudflareProxy(proxyEndpoint, currentVersion) }
+        // GitHub Releases official API direct first
+        val primary = runCatching { fetchDirectlyFromGitHub(cleanOrigin, currentVersion) }
         if (primary.isSuccess) {
             return AppReleaseCheckResult.Success(primary.getOrThrow())
         }
 
-        val fallback = runCatching { fetchDirectlyFromGitHub(currentVersion) }
+        // Seamless fallback to Cloudflare /api/app-release proxy if GitHub API fails or rate-limits
+        val fallback = runCatching { fetchFromCloudflareProxy(proxyEndpoint, currentVersion) }
         if (fallback.isSuccess) {
             return AppReleaseCheckResult.Success(fallback.getOrThrow())
         }
 
         val reason = primary.exceptionOrNull()?.message
             ?: fallback.exceptionOrNull()?.message
-            ?: "无法连接更新服务器"
+            ?: "无法连接 GitHub 发布源"
         return AppReleaseCheckResult.Failed(reason)
     }
 
@@ -110,7 +112,7 @@ class AppReleaseUpdater(private val context: Context) {
         )
     }
 
-    private fun fetchDirectlyFromGitHub(currentVersion: String): AppReleaseInfo {
+    private fun fetchDirectlyFromGitHub(cleanOrigin: String, currentVersion: String): AppReleaseInfo {
         val body = httpGetString(GITHUB_LATEST_API, timeoutMs = 10_000)
         val json = JSONObject(body)
         val tag = json.optString("tag_name").trim()
@@ -134,6 +136,12 @@ class AppReleaseUpdater(private val context: Context) {
             }
         }
 
+        val fallbackProxyUrl = if (cleanOrigin.startsWith("http")) {
+            "$cleanOrigin/api/app-release?download=android"
+        } else {
+            ""
+        }
+
         return AppReleaseInfo(
             tag = tag.ifEmpty { "v$version" },
             version = version,
@@ -142,7 +150,7 @@ class AppReleaseUpdater(private val context: Context) {
             releaseUrl = json.optString("html_url", DEFAULT_RELEASE_URL),
             apkName = apkName,
             apkSize = apkSize,
-            proxyUrl = "",
+            proxyUrl = fallbackProxyUrl,
             directUrl = directUrl,
             currentVersion = normalizeVersion(currentVersion),
             hasUpdate = compareSemver(version, currentVersion) > 0
@@ -153,7 +161,8 @@ class AppReleaseUpdater(private val context: Context) {
         info: AppReleaseInfo,
         onProgress: (percent: Int, downloadedBytes: Long, totalBytes: Long) -> Unit
     ): ApkDownloadResult {
-        val urls = listOf(info.proxyUrl, info.directUrl).filter { it.startsWith("http") }
+        // GitHub official direct download URL first, fallback to Cloudflare proxy if needed
+        val urls = listOf(info.directUrl, info.proxyUrl).filter { it.startsWith("http") }.distinct()
         if (urls.isEmpty()) {
             return ApkDownloadResult.Failed("当前版本未找到 APK 安装包链接")
         }

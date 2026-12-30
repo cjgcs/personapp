@@ -89,50 +89,6 @@
     });
   }
 
-  // 2b. Bridge device GPS location to native iOS CoreLocation
-  var pendingLocationRequests = [];
-
-  window.__aetherOnDeviceLocation = function (result) {
-    var payload = result;
-    if (typeof payload === 'string') {
-      try { payload = JSON.parse(payload); } catch (e) { payload = { ok: false, code: 'ERROR', message: '定位数据解析失败' }; }
-    }
-    var list = pendingLocationRequests.splice(0, pendingLocationRequests.length);
-    list.forEach(function (entry) {
-      if (entry.timer) clearTimeout(entry.timer);
-      if (payload && payload.ok && Number.isFinite(Number(payload.lat)) && Number.isFinite(Number(payload.lon))) {
-        entry.resolve({
-          lat: Number(payload.lat),
-          lon: Number(payload.lon),
-          accuracy: Number(payload.accuracy) || 0,
-          provider: String(payload.provider || 'ios-corelocation')
-        });
-      } else {
-        entry.reject({
-          code: (payload && payload.code) || 'ERROR',
-          message: (payload && payload.message) || '获取手机定位失败'
-        });
-      }
-    });
-  };
-
-  window.__aetherGetDeviceLocation = function (opts) {
-    opts = opts || {};
-    return new Promise(function (resolve, reject) {
-      var entry = { resolve: resolve, reject: reject, timer: null };
-      entry.timer = setTimeout(function () {
-        var idx = pendingLocationRequests.indexOf(entry);
-        if (idx >= 0) pendingLocationRequests.splice(idx, 1);
-        reject({ code: 'TIMEOUT', message: '手机定位超时，请检查定位开关后重试' });
-      }, Number(opts.timeoutMs) || 13000);
-      pendingLocationRequests.push(entry);
-      post({
-        action: 'requestDeviceLocation',
-        forceFresh: Boolean(opts.forceFresh)
-      });
-    });
-  };
-
   // 3. Intercept Blob downloads (.md / .json / .ics) -> iOS UIActivityViewController share sheet
   var blobRegistry = new Map();
   var origCreateObjectURL = URL.createObjectURL.bind(URL);
@@ -285,6 +241,8 @@
       '  <button type="button" class="btn-secondary btn-xs" id="btn-ios-reload">重新加载</button>' +
       '</div>';
 
+    var webUpdateSec = document.getElementById('web-app-update-section');
+    if (webUpdateSec) webUpdateSec.classList.add('hidden');
     settingsBody.insertBefore(sec, settingsBody.firstChild);
 
     var originInput = document.getElementById('ios-backend-input');

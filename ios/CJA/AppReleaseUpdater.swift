@@ -56,30 +56,32 @@ final class AppReleaseUpdater {
         let cleanOrigin = backendOrigin.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let proxyEndpoint = "\(cleanOrigin)/api/app-release"
 
-        fetchJSON(from: proxyEndpoint) { [weak self] proxyResult in
-            guard let self = self else { return }
-            switch proxyResult {
-            case .success(let json):
-                if let info = self.parseProxyResponse(json, currentVersion: currentVersion) {
-                    completion(.success(info))
-                    return
-                }
-                self.fallbackToGitHubApi(currentVersion: currentVersion, completion: completion)
-            case .failure:
-                self.fallbackToGitHubApi(currentVersion: currentVersion, completion: completion)
-            }
-        }
-    }
-
-    private func fallbackToGitHubApi(
-        currentVersion: String,
-        completion: @escaping (AppReleaseCheckResult) -> Void
-    ) {
+        // GitHub Releases official API direct first
         fetchJSON(from: Self.githubLatestApi) { [weak self] ghResult in
             guard let self = self else { return }
             switch ghResult {
             case .success(let json):
                 if let info = self.parseGitHubResponse(json, currentVersion: currentVersion) {
+                    completion(.success(info))
+                    return
+                }
+                self.fallbackToCloudflareProxy(proxyEndpoint: proxyEndpoint, currentVersion: currentVersion, completion: completion)
+            case .failure:
+                self.fallbackToCloudflareProxy(proxyEndpoint: proxyEndpoint, currentVersion: currentVersion, completion: completion)
+            }
+        }
+    }
+
+    private func fallbackToCloudflareProxy(
+        proxyEndpoint: String,
+        currentVersion: String,
+        completion: @escaping (AppReleaseCheckResult) -> Void
+    ) {
+        fetchJSON(from: proxyEndpoint) { [weak self] proxyResult in
+            guard let self = self else { return }
+            switch proxyResult {
+            case .success(let json):
+                if let info = self.parseProxyResponse(json, currentVersion: currentVersion) {
                     completion(.success(info))
                 } else {
                     completion(.failed("未能解析最新版本信息"))

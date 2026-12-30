@@ -38,8 +38,8 @@ android {
         applicationId = "com.cjgcs.aetherhub"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 7
-        versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.1.7"
+        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 14
+        versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.1.14"
 
         buildConfigField("String", "DEFAULT_BACKEND_ORIGIN", "\"https://kb.033330.xyz\"")
     }
