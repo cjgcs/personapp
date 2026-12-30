@@ -164,6 +164,7 @@
     dom.wxCityPanel = $('wx-city-panel');
     dom.wxCityInput = $('wx-city-input');
     dom.btnWxAutoLoc = $('btn-wx-auto-loc');
+    dom.wxProvBar = $('wx-prov-bar');
     dom.wxCityResults = $('wx-city-results');
     dom.wxPop24hTitle = $('wx-pop-24h-title');
     dom.wxHourReadout = $('wx-hour-readout');
@@ -186,6 +187,7 @@
     dom.wxPageCityInput = $('wx-page-city-input');
     dom.btnWxPageAuto = $('btn-wx-page-auto');
     dom.btnWxPageRefresh = $('btn-wx-page-refresh');
+    dom.wxPageProvBar = $('wx-page-prov-bar');
     dom.wxPageCityResults = $('wx-page-city-results');
     dom.wxPage24hTitle = $('wx-page-24h-title');
     dom.wxPageHourReadout = $('wx-page-hour-readout');
@@ -2922,17 +2924,27 @@
     dom.wxPillDesc.textContent = wCur.label;
     dom.wxPillRange.textContent = loRound + '°~' + hiRound + '°';
 
+    function formatLocTag(locObj, snapObj) {
+      if (store.settings.weatherCity) {
+        return (locObj && locObj.admin && locObj.admin !== locObj.name) ? locObj.admin : '已选城市';
+      }
+      if (snapObj && snapObj.locStatus === 'denied') return '未授权定位';
+      if (snapObj && snapObj.locStatus === 'disabled') return '定位未开启';
+      if (snapObj && snapObj.locStatus === 'locating') return '定位中...';
+      return (locObj && locObj.admin && locObj.admin !== locObj.name) ? ('手机定位 · ' + locObj.admin) : '手机定位';
+    }
+
     // 2. Popover Header & Metrics
     dom.wxPopIcon.textContent = wCur.icon;
-    dom.wxPopCity.textContent = loc.name || '当前城市';
-    dom.wxPopLocTag.textContent = store.settings.weatherCity ? '已选城市' : 'IP 自动定位';
+    dom.wxPopCity.textContent = loc.name || '当前位置';
+    dom.wxPopLocTag.textContent = formatLocTag(loc, snap);
     if (data.live && data.updatedAt) {
       var dt = new Date(data.updatedAt);
       dom.wxPopUpdated.textContent = '更新于 ' + Storage.pad2(dt.getHours()) + ':' + Storage.pad2(dt.getMinutes());
     } else if (data.updatedAt) {
       dom.wxPopUpdated.textContent = '最近缓存';
     } else {
-      dom.wxPopUpdated.textContent = '同步中...';
+      dom.wxPopUpdated.textContent = snap.locMessage || '等待定位';
     }
 
     dom.wxPopTemp.textContent = tempRound + '°';
@@ -2977,18 +2989,28 @@
 
     var cur = data.current;
     var today = data.today || (data.daily && data.daily[0]) || { high: cur.temp, low: cur.temp, code: cur.code };
-    var loc = data.location || { name: '上海', auto: true };
+    var loc = data.location || { name: '当前位置', auto: true };
     var wCur = Weather.decodeWmo(cur.code, cur.isDay);
 
     // Hero Summary
     dom.wxPageIcon.textContent = wCur.icon;
-    dom.wxPageCity.textContent = loc.name || '当前城市';
-    dom.wxPageLocTag.textContent = store.settings.weatherCity ? '已选城市' : 'IP 自动定位';
+    dom.wxPageCity.textContent = loc.name || '当前位置';
+    if (store.settings.weatherCity) {
+      dom.wxPageLocTag.textContent = (loc.admin && loc.admin !== loc.name) ? loc.admin : '已选城市';
+    } else if (snap.locStatus === 'denied') {
+      dom.wxPageLocTag.textContent = '未授权定位';
+    } else if (snap.locStatus === 'disabled') {
+      dom.wxPageLocTag.textContent = '定位未开启';
+    } else if (snap.locStatus === 'locating') {
+      dom.wxPageLocTag.textContent = '手机定位中...';
+    } else {
+      dom.wxPageLocTag.textContent = (loc.admin && loc.admin !== loc.name) ? ('手机定位 · ' + loc.admin) : '手机定位';
+    }
     if (data.live && data.updatedAt) {
       var dt = new Date(data.updatedAt);
       dom.wxPageUpdated.textContent = '更新于 ' + Storage.pad2(dt.getHours()) + ':' + Storage.pad2(dt.getMinutes());
     } else {
-      dom.wxPageUpdated.textContent = data.updatedAt ? '最近缓存' : '参考数据';
+      dom.wxPageUpdated.textContent = data.updatedAt ? '最近缓存' : (snap.locMessage || '等待定位');
     }
     var range24 = getRolling24hMinMax(data.hourly, today);
     dom.wxPageTemp.textContent = Math.round(cur.temp) + '°';
@@ -2998,9 +3020,10 @@
     dom.wxPageHum.textContent = (cur.humidity || 0) + '%';
     dom.wxPageRain.textContent = Math.round(today.precipProb || 0) + '%';
 
-    // City Quick Pills (when search box empty)
+    // Province bar & City Quick Pills (when search box empty)
+    renderWeatherProvinceBar(dom.wxPageProvBar, dom.wxPageCityResults, dom.wxPageCityInput);
     if (dom.wxPageCityInput && !dom.wxPageCityInput.value.trim()) {
-      renderWeatherCityOptionsInto(dom.wxPageCityResults, Weather.HOT_CITIES.slice(0, 8));
+      renderWeatherActiveProvinceList(dom.wxPageProvBar, dom.wxPageCityResults);
     }
 
     // Rolling Next 24h Curve (Now -> Tomorrow same hour)
@@ -3153,6 +3176,54 @@
     });
   }
 
+  function shortProvinceLabel(prov) {
+    return String(prov || '')
+      .replace(/省|市|壮族自治区|回族自治区|维吾尔自治区|自治区|特别行政区/g, '');
+  }
+
+  function renderWeatherActiveProvinceList(barEl, resultsEl) {
+    if (!resultsEl || !Weather) return;
+    var activeProv = (barEl && barEl.dataset.activeProv) || '__hot__';
+    if (activeProv === '__hot__') {
+      renderWeatherCityOptionsInto(resultsEl, Weather.HOT_CITIES.slice(0, 12));
+    } else {
+      var list = Weather.getCitiesByProvince ? Weather.getCitiesByProvince(activeProv) : [];
+      renderWeatherCityOptionsInto(resultsEl, list);
+    }
+  }
+
+  function renderWeatherProvinceBar(barEl, resultsEl, inputEl) {
+    if (!barEl || !Weather || typeof Weather.getProvinces !== 'function') return;
+    if (barEl.dataset.built === '1') return;
+    var provs = Weather.getProvinces();
+    if (!provs || !provs.length) return;
+    barEl.dataset.built = '1';
+    barEl.dataset.activeProv = '__hot__';
+    barEl.innerHTML = '';
+
+    var items = [{ key: '__hot__', label: '热门' }].concat(provs.map(function (p) {
+      return { key: p, label: shortProvinceLabel(p) };
+    }));
+
+    items.forEach(function (it) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wx-prov-chip' + (it.key === '__hot__' ? ' active' : '');
+      btn.dataset.prov = it.key;
+      btn.textContent = it.label;
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        barEl.dataset.activeProv = it.key;
+        barEl.querySelectorAll('.wx-prov-chip').forEach(function (el) {
+          el.classList.toggle('active', el.dataset.prov === it.key);
+        });
+        if (inputEl && inputEl.value) inputEl.value = '';
+        renderWeatherActiveProvinceList(barEl, resultsEl);
+      });
+      barEl.appendChild(btn);
+    });
+  }
+
   function renderWeatherCityOptions(list) {
     renderWeatherCityOptionsInto(dom.wxCityResults, list);
   }
@@ -3163,23 +3234,32 @@
     if (show) {
       openWeatherPopover(true); // auto-pin when user searches cities
       dom.wxCityPanel.classList.remove('hidden');
-      renderWeatherCityOptions(Weather.HOT_CITIES.slice(0, 8));
+      renderWeatherProvinceBar(dom.wxProvBar, dom.wxCityResults, dom.wxCityInput);
+      renderWeatherActiveProvinceList(dom.wxProvBar, dom.wxCityResults);
       setTimeout(function () { if (dom.wxCityInput) dom.wxCityInput.focus(); }, 30);
     } else {
       dom.wxCityPanel.classList.add('hidden');
     }
   }
 
-  function triggerWeatherRefresh(manual) {
+  function triggerWeatherRefresh(manual, opts) {
     if (!Weather) return;
     if (manual && dom.btnWxRefresh) dom.btnWxRefresh.disabled = true;
     lastWeatherCityKey = weatherCityKey(store.settings.weatherCity);
-    Weather.refresh(store.settings.weatherCity).then(function (d) {
+    Weather.refresh(store.settings.weatherCity, opts || {}).then(function (d) {
       renderWeatherWidget();
-      if (manual) showToast('已更新 ' + (d.location && d.location.name ? d.location.name : '') + ' 实时天气与 7 日预报', 'success');
-    }).catch(function () {
+      if (manual) {
+        var locName = (d.location && d.location.name) || '';
+        var locAdmin = (d.location && d.location.admin && d.location.admin !== locName) ? ('（' + d.location.admin + '）') : '';
+        var prefix = store.settings.weatherCity ? '已更新 ' : '已手机定位到 ';
+        showToast(prefix + locName + locAdmin + ' 实时天气与 7 日预报', 'success');
+      }
+    }).catch(function (err) {
       renderWeatherWidget();
-      if (manual) showToast('当前离线或气象源波动，展示最近缓存天气', 'warn');
+      if (manual) {
+        var msg = (err && err.message) ? err.message : '无法获取手机定位或天气，请检查定位权限或手动选择城市';
+        showToast(msg, 'warn');
+      }
     }).finally(function () {
       if (manual && dom.btnWxRefresh) dom.btnWxRefresh.disabled = false;
     });
@@ -3828,7 +3908,7 @@
           persist();
           dom.wxCityPanel.classList.add('hidden');
           dom.wxCityInput.value = '';
-          triggerWeatherRefresh(true);
+          triggerWeatherRefresh(true, { forceGps: true });
         });
       }
       if (dom.wxCityInput) {
@@ -3837,8 +3917,12 @@
           if (weatherSearchTimer) clearTimeout(weatherSearchTimer);
           weatherSearchTimer = setTimeout(function () {
             if (!Weather) return;
+            if (!q) {
+              renderWeatherActiveProvinceList(dom.wxProvBar, dom.wxCityResults);
+              return;
+            }
             Weather.searchCities(q).then(renderWeatherCityOptions);
-          }, 220);
+          }, 150);
         });
       }
       document.addEventListener('click', function (e) {
@@ -3858,7 +3942,7 @@
         lastWeatherCityKey = 'auto';
         persist();
         if (dom.wxPageCityInput) dom.wxPageCityInput.value = '';
-        triggerWeatherRefresh(true);
+        triggerWeatherRefresh(true, { forceGps: true });
       });
     }
     if (dom.wxPageCityInput) {
@@ -3867,10 +3951,14 @@
         if (weatherSearchTimer) clearTimeout(weatherSearchTimer);
         weatherSearchTimer = setTimeout(function () {
           if (!Weather) return;
+          if (!q) {
+            renderWeatherActiveProvinceList(dom.wxPageProvBar, dom.wxPageCityResults);
+            return;
+          }
           Weather.searchCities(q).then(function (list) {
             renderWeatherCityOptionsInto(dom.wxPageCityResults, list);
           });
-        }, 220);
+        }, 150);
       });
     }
     if (dom.btnCoverRatesMore) dom.btnCoverRatesMore.addEventListener('click', function () { switchView('rates'); });
@@ -4958,24 +5046,15 @@
     var btnGh = $('btn-update-open-gh');
     if (!btn || !dlg) return;
 
-    function closeDlg() {
-      if (dlg.open) dlg.close();
-    }
+    function closeDlg() { if (dlg.open) dlg.close(); }
     if (btnClose) btnClose.addEventListener('click', closeDlg);
-    dlg.addEventListener('click', function (e) {
-      if (e.target === dlg) closeDlg();
-    });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
 
     function renderRelease(data) {
       var tag = data.tag || '最新版本';
       if (titleEl) titleEl.textContent = '发现 CJA 最新版本 ' + tag;
-      if (statusEl) {
-        statusEl.textContent = '已从 ' + (data.source || 'GitHub Releases') + ' 获取到最新版本 ' + tag + '（点击下方直接下载安装包）';
-      }
-      var cleanNotes = String(data.notes || '')
-        .replace(/^#+\s*/gm, '')
-        .replace(/\*\*/g, '')
-        .trim();
+      if (statusEl) statusEl.textContent = '已从 ' + (data.source || 'GitHub Releases') + ' 获取到最新版本 ' + tag + '（点击下方直接下载安装包）';
+      var cleanNotes = String(data.notes || '').replace(/^#+\s*/gm, '').replace(/\*\*/g, '').trim();
       if (notesEl) notesEl.textContent = cleanNotes || '包含最新功能优化与问题修复，请下载对应平台安装包更新。';
       if (btnGh && data.releaseUrl) btnGh.href = data.releaseUrl;
       if (btnApk) {
@@ -4983,18 +5062,14 @@
           btnApk.href = data.apkUrl;
           btnApk.textContent = '⬇️ 从 GitHub 下载 Android APK' + (data.apkSize ? (' (' + (data.apkSize / 1048576).toFixed(1) + ' MB)') : '');
           btnApk.classList.remove('hidden');
-        } else {
-          btnApk.classList.add('hidden');
-        }
+        } else btnApk.classList.add('hidden');
       }
       if (btnIpa) {
         if (data.ipaUrl) {
           btnIpa.href = data.ipaUrl;
           btnIpa.textContent = '⬇️ 从 GitHub 下载 iOS IPA' + (data.ipaSize ? (' (' + (data.ipaSize / 1048576).toFixed(1) + ' MB)') : '');
           btnIpa.classList.remove('hidden');
-        } else {
-          btnIpa.classList.add('hidden');
-        }
+        } else btnIpa.classList.add('hidden');
       }
     }
 

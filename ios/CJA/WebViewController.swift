@@ -1,3 +1,4 @@
+import CoreLocation
 import SafariServices
 import UIKit
 import WebKit
@@ -37,6 +38,8 @@ final class WebViewController: UIViewController {
     private var hasScheduledStartupOta: Bool = false
     private var latestReleaseInfo: AppReleaseInfo?
     private var loopbackRetryCount: Int = 0
+    private var locationManager: CLLocationManager?
+    private var pendingLocationRequest: Bool = false
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
         if isSplashShowing {
@@ -357,89 +360,89 @@ final class WebViewController: UIViewController {
                 switch result {
                 case .success(let info):
                     self.latestReleaseInfo = info
-                    if info.hasUpdate {
-                        self.dispatchAppUpdateStatusToWeb(
-                            state: "available",
-                            message: "发现新版本 \(info.tag)（当前 v\(info.currentVersion)）",
-                            info: info
-                        )
-                        self.showAppReleaseAlert(info)
-                    } else {
-                        self.dispatchAppUpdateStatusToWeb(
-                            state: "uptodate",
-                            message: "当前已是最新 App 版本（\(info.tag)）",
-                            info: info
-                        )
-                        if !silent {
-                            self.showUpToDateAlert(info)
+                        if info.hasUpdate {
+                            self.dispatchAppUpdateStatusToWeb(
+                                state: "available",
+                                message: "发现新版本 \(info.tag)（当前 v\(info.currentVersion)）",
+                                info: info
+                            )
+                            self.showAppReleaseAlert(info)
+                        } else {
+                            self.dispatchAppUpdateStatusToWeb(
+                                state: "uptodate",
+                                message: "当前已是最新 App 版本（\(info.tag)）",
+                                info: info
+                            )
+                            if !silent {
+                                self.showUpToDateAlert(info)
+                            }
                         }
-                    }
-                case .failed(let reason):
-                    if !silent {
-                        self.dispatchAppUpdateStatusToWeb(state: "error", message: "检测失败：\(reason)")
-                        self.showSimpleAlert(title: "检测更新失败", message: reason)
+                    case .failed(let reason):
+                        if !silent {
+                            self.dispatchAppUpdateStatusToWeb(state: "error", message: "检测失败：\(reason)")
+                            self.showSimpleAlert(title: "检测更新失败", message: reason)
+                        }
                     }
                 }
             }
         }
-    }
 
-    private func showUpToDateAlert(_ info: AppReleaseInfo) {
-        guard presentedViewController == nil else { return }
-        let alert = UIAlertController(
-            title: "当前已是最新版本",
-            message: "已安装版本：v\(info.currentVersion)\nGitHub 最新版本：\(info.tag)",
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: "⬇️ 重新下载 IPA", style: .default) { [weak self] _ in
-            self?.downloadOrInstallIosUpdate(info)
-        })
-        alert.addAction(UIAlertAction(title: "🌐 打开 GitHub 发布页", style: .default) { [weak self] _ in
-            if let url = URL(string: info.releaseUrl) {
-                self?.openExternalURL(url)
-            }
-        })
-        alert.addAction(UIAlertAction(title: "关闭", style: .cancel))
-        present(alert, animated: true)
-    }
-
-    private func showAppReleaseAlert(_ info: AppReleaseInfo) {
-        guard presentedViewController == nil else { return }
-        let sizeText = info.ipaSize > 0
-            ? String(format: "（约 %.1f MB）", Double(info.ipaSize) / (1024.0 * 1024.0))
-            : ""
-        let cleanNotes = info.notes
-            .replacingOccurrences(of: "**", with: "")
-            .replacingOccurrences(of: "### ", with: "")
-            .replacingOccurrences(of: "## ", with: "")
-        let snippet = cleanNotes.isEmpty
-            ? "包含最新功能升级与体验优化，可点击下方直接从 GitHub 下载最新 IPA 安装包。"
-            : String(cleanNotes.prefix(320))
-
-        let alert = UIAlertController(
-            title: "发现 CJA 新版本 \(info.tag)\(sizeText)",
-            message: "当前版本：v\(info.currentVersion)\n\n\(snippet)",
-            preferredStyle: .alert
-        )
-
-        let downloadUrlStr = !info.directUrl.isEmpty ? info.directUrl : info.proxyUrl
-        if let trollUrl = makeTrollStoreInstallURL(ipaUrlString: downloadUrlStr),
-           UIApplication.shared.canOpenURL(trollUrl) {
-            alert.addAction(UIAlertAction(title: "🧙 巨魔 TrollStore 一键安装", style: .default) { _ in
-                UIApplication.shared.open(trollUrl, options: [:], completionHandler: nil)
+        private func showUpToDateAlert(_ info: AppReleaseInfo) {
+            guard presentedViewController == nil else { return }
+            let alert = UIAlertController(
+                title: "当前已是最新版本",
+                message: "已安装版本：v\(info.currentVersion)\nGitHub 最新版本：\(info.tag)",
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "⬇️ 重新下载 IPA", style: .default) { [weak self] _ in
+                self?.downloadOrInstallIosUpdate(info)
             })
+            alert.addAction(UIAlertAction(title: "🌐 打开 GitHub 发布页", style: .default) { [weak self] _ in
+                if let url = URL(string: info.releaseUrl) {
+                    self?.openExternalURL(url)
+                }
+            })
+            alert.addAction(UIAlertAction(title: "关闭", style: .cancel))
+            present(alert, animated: true)
         }
 
-        alert.addAction(UIAlertAction(title: "⬇️ 从 GitHub 下载 IPA", style: .default) { [weak self] _ in
-            self?.downloadOrInstallIosUpdate(info)
-        })
-        alert.addAction(UIAlertAction(title: "🌐 查看 GitHub 发布页", style: .default) { [weak self] _ in
-            if let url = URL(string: info.releaseUrl) {
-                self?.openExternalURL(url)
+        private func showAppReleaseAlert(_ info: AppReleaseInfo) {
+            guard presentedViewController == nil else { return }
+            let sizeText = info.ipaSize > 0
+                ? String(format: "（约 %.1f MB）", Double(info.ipaSize) / (1024.0 * 1024.0))
+                : ""
+            let cleanNotes = info.notes
+                .replacingOccurrences(of: "**", with: "")
+                .replacingOccurrences(of: "### ", with: "")
+                .replacingOccurrences(of: "## ", with: "")
+            let snippet = cleanNotes.isEmpty
+                ? "包含最新功能升级与体验优化，可点击下方直接从 GitHub 下载最新 IPA 安装包。"
+                : String(cleanNotes.prefix(320))
+
+            let alert = UIAlertController(
+                title: "发现 CJA 新版本 \(info.tag)\(sizeText)",
+                message: "当前版本：v\(info.currentVersion)\n\n\(snippet)",
+                preferredStyle: .alert
+            )
+
+            let downloadUrlStr = !info.directUrl.isEmpty ? info.directUrl : info.proxyUrl
+            if let trollUrl = makeTrollStoreInstallURL(ipaUrlString: downloadUrlStr),
+               UIApplication.shared.canOpenURL(trollUrl) {
+                alert.addAction(UIAlertAction(title: "🧙 巨魔 TrollStore 一键安装", style: .default) { _ in
+                    UIApplication.shared.open(trollUrl, options: [:], completionHandler: nil)
+                })
             }
-        })
-        alert.addAction(UIAlertAction(title: "暂不更新", style: .cancel))
-        present(alert, animated: true)
+
+            alert.addAction(UIAlertAction(title: "⬇️ 从 GitHub 下载 IPA", style: .default) { [weak self] _ in
+                self?.downloadOrInstallIosUpdate(info)
+            })
+            alert.addAction(UIAlertAction(title: "🌐 查看 GitHub 发布页", style: .default) { [weak self] _ in
+                if let url = URL(string: info.releaseUrl) {
+                    self?.openExternalURL(url)
+                }
+            })
+            alert.addAction(UIAlertAction(title: "暂不更新", style: .cancel))
+            present(alert, animated: true)
     }
 
     private func makeTrollStoreInstallURL(ipaUrlString: String) -> URL? {
@@ -559,6 +562,10 @@ extension WebViewController: WKScriptMessageHandler {
             notificationManager.refreshPermissionState { [weak self] state in
                 self?.dispatchNotificationPermissionToWeb(state)
             }
+
+        case "requestDeviceLocation":
+            let forceFresh = (body["forceFresh"] as? Bool) ?? false
+            requestNativeDeviceLocation(forceFresh: forceFresh)
 
         default:
             break
@@ -706,3 +713,114 @@ extension WebViewController: WKUIDelegate {
         present(alert, animated: true)
     }
 }
+
+extension WebViewController: CLLocationManagerDelegate {
+    private func requestNativeDeviceLocation(forceFresh: Bool) {
+        let manager: CLLocationManager
+        if let existing = locationManager {
+            manager = existing
+        } else {
+            let created = CLLocationManager()
+            created.delegate = self
+            created.desiredAccuracy = kCLLocationAccuracyHundredMeters
+            locationManager = created
+            manager = created
+        }
+
+        if !forceFresh, let cached = manager.location, abs(cached.timestamp.timeIntervalSinceNow) < 600 {
+            dispatchLocationSuccessToWeb(cached)
+            return
+        }
+
+        let status = manager.authorizationStatus
+        switch status {
+        case .notDetermined:
+            pendingLocationRequest = true
+            manager.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse, .authorizedAlways:
+            pendingLocationRequest = true
+            manager.requestLocation()
+        case .denied, .restricted:
+            pendingLocationRequest = false
+            dispatchLocationErrorToWeb(
+                code: "PERMISSION_DENIED",
+                message: "未授予位置权限，请在 iPhone「设置 → CJA → 位置」中允许定位或手动选择城市"
+            )
+        @unknown default:
+            pendingLocationRequest = false
+            dispatchLocationErrorToWeb(code: "ERROR", message: "无法获取手机定位状态")
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard pendingLocationRequest else { return }
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            manager.requestLocation()
+        case .denied, .restricted:
+            pendingLocationRequest = false
+            dispatchLocationErrorToWeb(
+                code: "PERMISSION_DENIED",
+                message: "未授予位置权限，请在 iPhone「设置 → CJA → 位置」中允许定位或手动选择城市"
+            )
+        default:
+            break
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard pendingLocationRequest else { return }
+        pendingLocationRequest = false
+        if let loc = locations.last {
+            dispatchLocationSuccessToWeb(loc)
+        } else {
+            dispatchLocationErrorToWeb(code: "UNAVAILABLE", message: "未获取到有效定位坐标")
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        guard pendingLocationRequest else { return }
+        pendingLocationRequest = false
+        if let cached = manager.location {
+            dispatchLocationSuccessToWeb(cached)
+            return
+        }
+        let code = (error as? CLError)?.code == .denied ? "PERMISSION_DENIED" : "ERROR"
+        let msg = code == "PERMISSION_DENIED"
+            ? "未授予位置权限，请在系统设置中允许定位或手动选择城市"
+            : "手机定位失败，请检查定位服务开关或手动选择城市"
+        dispatchLocationErrorToWeb(code: code, message: msg)
+    }
+
+    private func dispatchLocationSuccessToWeb(_ location: CLLocation) {
+        let payload: [String: Any] = [
+            "ok": true,
+            "lat": location.coordinate.latitude,
+            "lon": location.coordinate.longitude,
+            "accuracy": location.horizontalAccuracy,
+            "provider": "ios-corelocation"
+        ]
+        dispatchLocationPayloadToWeb(payload)
+    }
+
+    private func dispatchLocationErrorToWeb(code: String, message: String) {
+        let payload: [String: Any] = [
+            "ok": false,
+            "code": code,
+            "message": message
+        ]
+        dispatchLocationPayloadToWeb(payload)
+    }
+
+    private func dispatchLocationPayloadToWeb(_ payload: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: []),
+              let json = String(data: data, encoding: .utf8) else {
+            return
+        }
+        let js = "window.__aetherOnDeviceLocation && window.__aetherOnDeviceLocation(\(json));"
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+}
+
